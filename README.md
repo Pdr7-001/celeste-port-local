@@ -36,3 +36,7 @@ Botão global de tela cheia, diagnóstico de falha de inicialização e arquivos
 
 ## v0.6.0 — Tela cheia limpa e retrato
 O retrato alternativo de Madeline recebe a mesma camada de cabelo da personagem. Retratos originais continuam prioritários. Durante tela cheia, apenas o canvas é mostrado (proporção 16:9 preservada); diálogos internos continuam visíveis. F alterna tela cheia, P pausa, Options no controle pausa; o menu de pausa aparece no canvas. Esc sai da tela cheia pelo navegador. Controles HTML de toque ficam ocultos nesse modo.
+
+
+## v0.6.1 — Morangos
+Animações normais e aladas separadas pelo atributo winged do mapa; seleção de idle/flap do Sprites.xml local quando disponível; fallback de frames limitado para evitar animações de coleta durante a espera. Flutuação e colisão compartilham a posição. A fuga ao dash e o sistema original de transporte de morangos não foram alterados nesta atualização visual.

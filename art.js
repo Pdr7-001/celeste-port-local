@@ -1,5 +1,6 @@
 import {numberedFrames,chooseFrame} from './visual.js';
 import {findHeadAnchor} from './hair.js';
+import {frameIndices,berryFrame as pickBerryFrame} from './berry.js';
 // Format readers; artwork is never bundled and is read from the selected local folder.
 export function decodeTexture(buffer){
  const d=new DataView(buffer),w=d.getInt32(0,true),h=d.getInt32(4,true),alpha=d.getUint8(8)!==0;
@@ -50,6 +51,31 @@ export async function loadArt(files,log){
  function portrait(ctx,person,expression,x,y,w,h,elapsed=0){const id=String(person||'').toLowerCase(),expr=String(expression||'normal').toLowerCase();const aliases={player:['madeline','player'],madeline:['madeline','player'],granny:['granny','oldlady'],oldlady:['oldlady','granny'],evil:['badeline','evil'],badeline:['badeline','evil']};const ids=aliases[id]||[id];if(!id)return false;const key=id+'/'+expr;
  if(!portraitCache.has(key)){const names=[...portraits.keys()];const candidates=ids.flatMap(n=>[n+'/'+expr,'portraits/'+n+'/'+expr,n+'/normal','portraits/'+n+'/normal',n+'/idle']);let found=[];for(const p of candidates){found=numberedFrames(names,p);if(!found.length&&portraits.has(p))found=[p];if(found.length)break;}if(!found.length)found=names.filter(n=>ids.some(i=>n.startsWith(i+'/')||n.startsWith('portraits/'+i+'/'))).slice(0,1);portraitCache.set(key,found);}
  const e=portraits.get(chooseFrame(portraitCache.get(key),elapsed,10,true));if(!e||!e.w||!e.h)return false;const page=portraitPages.get(e.page);if(e.x+e.w>page.width||e.y+e.h>page.height)return false;const scale=Math.min(w/e.w,h/e.h),dw=Math.max(1,Math.round(e.w*scale)),dh=Math.max(1,Math.round(e.h*scale));ctx.drawImage(page,e.x,e.y,e.w,e.h,Math.round(x+(w-dw)/2),Math.round(y+h-dh),dw,dh);return true;}
+ // The normal atlas sequence contains other states; use only idle/flap.
+ const berryBase='collectables/strawberry/';
+ const berrySequences={normal:{list:frames(berryBase+'normal').slice(0,7),delay:7},winged:{list:frames(berryBase+'wings'),delay:6}};
+ const config=index.get('content/graphics/sprites.xml');
+ if(config&&config.size<8*1024*1024){try{
+  const doc=new DOMParser().parseFromString(await config.text(),'application/xml');
+  if(doc.querySelector('parsererror'))throw Error('Sprites.xml inválido');
+  const node=[...doc.querySelectorAll('*')].find(n=>n.localName.toLowerCase()==='strawberry'&&n.hasAttribute('path'));
+  if(node){
+   const base=node.getAttribute('path').replace(/\\/g,'/').replace(/\/?$/,'/').toLowerCase();
+   for(const [kind,ids,texture] of [['normal',['idle','noflash'],'normal'],['winged',['flap','winged'],'wings']]){
+    const anim=ids.map(id=>[...node.children].find(n=>/^(loop|anim)$/i.test(n.localName)&&n.getAttribute('id')?.toLowerCase()===id)).find(Boolean);
+    if(!anim)continue;
+    const path=(anim.getAttribute('path')||texture).replace(/\\/g,'/').toLowerCase(),prefix=path.startsWith('collectables/')?path:base+path;
+    // A winged sequence must not accidentally resolve to the ordinary body frames.
+    if(kind==='winged'&&!/(?:wing|flap)/i.test(prefix))continue;
+    const all=frames(prefix),indices=frameIndices(anim.getAttribute('frames'),all.length);
+    if(!indices.length)continue;
+    const delay=Number(anim.getAttribute('delay')||node.getAttribute('delay')||0.1);
+    berrySequences[kind]={list:indices.map(i=>all[i]),delay:Number.isFinite(delay)&&delay>0?Math.max(1,Math.round(delay*60)):6};
+   }
+  }
+ }catch(e){log('Animações de morango: '+e.message);}}
+ function berryFrame(winged,ticks,reduced){const seq=berrySequences[winged?'winged':'normal'];return pickBerryFrame(seq.list,ticks,seq.delay,reduced);}
+ log('Morangos: '+berrySequences.normal.list.length+' frames normais; '+berrySequences.winged.list.length+' frames alados.');
  function tile(ctx,grid,x,y,rules){const r=rules.get(grid[y][x]);if(!r)return false;const e=usable.get(r.path.toLowerCase());if(!e)return false;const [tx,ty]=chooseTile(grid,x,y,r);if(tx<0||ty<0||tx*8+8>e.w||ty*8+8>e.h||e.x+e.w>pages.get(e.page).width||e.y+e.h>pages.get(e.page).height)return false;ctx.drawImage(pages.get(e.page),e.x+tx*8,e.y+ty*8,8,8,x*8,y*8,8,8);return true;}
- log(`Atlas: ${usable.size} sprites em ${pages.size} páginas; ${fg.size} tilesets FG, ${bg.size} BG.`);return {sprite,tile,fg,bg,frames,usable,sequence,animated,portrait,portraitCount:portraits.size,hairSegment,spriteMetrics,hasHairTexture:!!hairName};
+ log(`Atlas: ${usable.size} sprites em ${pages.size} páginas; ${fg.size} tilesets FG, ${bg.size} BG.`);return {sprite,tile,fg,bg,frames,usable,sequence,animated,portrait,portraitCount:portraits.size,hairSegment,spriteMetrics,hasHairTexture:!!hairName,berryFrame};
 }
