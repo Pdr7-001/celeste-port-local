@@ -10,3 +10,9 @@ Celeste Web — Independent Port
 - Não são enviados arquivos proprietários ao GitHub. Os saves permanecem locais.
 
 O ZIP deve ser clássico, sem senha, com compressão store/deflate; até 1 GiB, com recursos extraídos limitados a 768 MiB e 96 MiB por arquivo. RAR, 7z e ZIP64 não são suportados.
+
+
+## v0.5.5 — Animações e diálogos
+- Sequências de sprites do atlas local com cadência por estado, NPCs animados quando há frames disponíveis, efeitos de dash e itens/decorações animados.
+- Retratos opcionais do atlas local, identificação de quem fala, legendas com quebra de linha e revelação progressiva. Pressione continuar para completar o texto antes de avançar.
+- Recursos ausentes têm fallback; a reconstrução não reproduz o motor original nem todas as cenas. Nenhum recurso original incluído.
