@@ -28,3 +28,7 @@ Ancoragem na parte superior do sprite local, silhueta mais compacta, ponta eleva
 
 ## v0.5.8 — Volume do cabelo
 Cabelo mais cheio e comprido com raiz calculada a partir do topo da cabeça, cobertura pixelada da parte superior do sprite e uma mecha traseira de cinco segmentos. Mantém a face visível e as cores do dash. Aproximação visual, não reprodução do cabelo original do motor.
+
+
+## v0.5.9 — Inicialização e tela cheia
+Botão global de tela cheia, diagnóstico de falha de inicialização e arquivos de release isolados do cache anterior. Os fontes na raiz são canônicos. Em futuras versões, copie todos os módulos e CSS para uma pasta de release nova, preserve o bootstrap, atualize HTML e manifesto de cache do SW. O WASM permanece na raiz.
