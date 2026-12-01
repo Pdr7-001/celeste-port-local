@@ -46,3 +46,7 @@ Animações normais e aladas separadas pelo atributo winged do mapa; seleção d
 - Passagens nos quatro lados verificam os limites e a posição segura nas duas salas. Quedas para salas reais abaixo não precisam de direção para baixo; quedas no vazio continuam sendo mortes. A cadeia de quedas mantém o último checkpoint confirmado até aterrissar.
 - Menu Explorar salas extras: lista todos os arquivos de mapa importados e suas salas, incluindo variantes B/C se presentes. O botão Verificar todos os mapas e salas informa erros de leitura, posições seguras e conectividade geométrica; não comprova a conclusão dos desafios.
 - Na campanha, Selecionar sala permite acesso assistido a qualquer sala com posição segura no capítulo atual. Não concede conclusão normal nem desbloqueia capítulos automaticamente. Salas sem posição segura não são abertas à força.
+
+
+## v0.6.3 — Passagens secretas na campanha
+Removidos o menu de salas extras e o seletor de salas do capítulo. Paredes falsas e blocos de cobertura se revelam ao entrar; blocos de dash alinhados ao grid usam colisões e se quebram ao contato com dash, respeitando a opção de permanência. Usa posições e tiletype dos mapas locais. Mantém as ligações geométricas das salas. Blocos fora do grid, outros mecanismos e a completabilidade de todos os mapas ainda não foram verificados; não há garantia de fidelidade integral.
