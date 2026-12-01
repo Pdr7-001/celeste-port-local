@@ -20,3 +20,7 @@ O ZIP deve ser clássico, sem senha, com compressão store/deflate; até 1 GiB, 
 
 ## v0.5.6 — Cabelo da Madeline
 Camada de cabelo separada, com cinco nós, seguimento do movimento e cor ligada ao dash. Usa a textura local de cabelo quando encontrada, com desenho pixelado como alternativa. Posição e física visual aproximadas; não modifica colisões nem o progresso.
+
+
+## v0.5.7 — Ajuste do cabelo
+Ancoragem na parte superior do sprite local, silhueta mais compacta, ponta elevada e remoção da franja artificial que sobrepunha o rosto. Aproximação visual, sem alterações de física ou saves.

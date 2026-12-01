@@ -9,7 +9,7 @@ import {chapters,initialRoom,completionTrigger,prologueExit,menuEdges,bottomExit
 import {decodeMap} from './map.js';
 import {loadArt} from './art.js';
 import {splitSubtitle,roundBox} from './visual.js';
-import {hairRoot,updateHair,drawHair,drawFringe,hairColor} from './hair.js';
+import {hairRoot,updateHair,drawHair,hairColor} from './hair.js';
 import {selectPad,readPad,mergeInput,isDualSense,neutral} from './gamepad.js';
 const $=id=>document.getElementById(id),log=s=>{$('log').textContent=($('log').textContent+s+'\n').slice(-24000);$('log').scrollTop=$('log').scrollHeight;};
 const action=(id,fn)=>$(id).addEventListener('click',()=>Promise.resolve().then(fn).catch(e=>log('Erro: '+e.message)));
@@ -164,10 +164,10 @@ function playerPose(){
 function player(){
  const x=Math.round(core.player_x()),y=Math.round(core.player_y()),face=core.facing(),pose=playerPose();
  if(deathDelay)return;
- const root=hairRoot(x+3,y+10,face,pose.state,art?.spriteMetrics(pose.frame)),color=hairColor(core.dash_left(),core.dashing());
+ const root=hairRoot(x+3,y+10,face,pose.state,(art?.spriteMetrics(pose.frame)||art?.spriteMetrics('characters/player/idle00'))),color=hairColor(core.dash_left(),core.dashing());
  if(lastHairTick!==ticks||!playerHair.length){updateHair(playerHair,root,face,core.player_vx(),core.player_vy(),ticks,!playerHair.length,reducedMotion);lastHairTick=ticks;}
  drawHair(ctx,art,playerHair,color);
- if(art?.sprite(ctx,pose.frame,x+3,y+10,face<0)||art?.sprite(ctx,'characters/player/idle00',x+3,y+10,face<0)){drawFringe(ctx,art,root,face,color);return;}
+ if(art?.sprite(ctx,pose.frame,x+3,y+10,face<0)||art?.sprite(ctx,'characters/player/idle00',x+3,y+10,face<0))return;
  ctx.fillStyle=color;ctx.fillRect(x-2,y,8,4);ctx.fillStyle='#ffd7b1';ctx.fillRect(x+1,y+2,5,4);ctx.fillStyle='#93c9ea';ctx.fillRect(x,y+6,6,3);ctx.fillStyle='#3c465c';ctx.fillRect(x,y+9,6,2);
 }
 function draw(){const px=core.player_x(),py=core.player_y(),maxX=Math.max(0,room.cols*8-320),maxY=Math.max(0,room.rows*8-180);cam[0]+=(clamp(px-157,0,maxX)-cam[0])*.12;cam[1]+=(clamp(py-85,0,maxY)-cam[1])*.12;const cx=Math.round(cam[0]),cy=Math.round(cam[1]);const g=ctx.createLinearGradient(0,0,0,180);g.addColorStop(0,'#19243d');g.addColorStop(1,'#30415c');ctx.fillStyle=g;ctx.fillRect(0,0,320,180);ctx.save();ctx.translate(-cx,-cy);const range=[Math.max(0,Math.floor(cx/8)),Math.max(0,Math.floor(cy/8)),Math.min(room.cols,Math.ceil((cx+320)/8)),Math.min(room.rows,Math.ceil((cy+180)/8))];if(layerBack)ctx.drawImage(layerBack,0,0);else drawTiles(ctx,false,...range);const decals=layer=>{for(const d of room.decals||[])if(d.layer===layer&&typeof d.texture==='string'&&Number.isFinite(d.x)&&Number.isFinite(d.y)){let path=d.texture.replace(/\\/g,'/').replace(/\.png$/i,'');if(!path.startsWith('decals/'))path='decals/'+path;const prefix=path.replace(/\d+$/,'');if(reducedMotion||!art?.animated(ctx,[prefix],d.x,d.y,ticks+Math.floor(d.x+d.y),9,Number(d.scaleX)<0,'center'))art?.sprite(ctx,path,d.x,d.y,Number(d.scaleX)<0,'center');}};decals('bgdecals');if(layerFront)ctx.drawImage(layerFront,0,0);else drawTiles(ctx,true,...range);for(const e of items)entityDraw(e);for(const p of trail){ctx.save();ctx.globalAlpha=p.t/22;if(!p.frame||!art?.sprite(ctx,p.frame,p.x+3,p.y+10,p.face<0)){ctx.fillStyle='#88d8ff';ctx.fillRect(p.x,p.y,6,10);}ctx.restore();}player();decals('fgdecals');ctx.restore();ctx.fillStyle='#111b2bd9';ctx.fillRect(4,4,92,17);ctx.font='7px monospace';ctx.fillStyle='#f1f4fc';ctx.fillText(`DASH ${core.dash_left()}   BERRY ${berries}`,8,11);ctx.fillStyle='#52617a';ctx.fillRect(8,15,82,3);ctx.fillStyle=core.energy()>20?'#8de0bd':'#ef7c7c';ctx.fillRect(8,15,82*core.energy()/110,3);const status=`Sala ${room.name} · ${berries} morangos · ${deaths} reinícios · ${core.dash_left()} dash`;if($('stats').textContent!==status)$('stats').textContent=status;} 

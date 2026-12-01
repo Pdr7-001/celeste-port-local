@@ -1,4 +1,5 @@
 import {numberedFrames,chooseFrame} from './visual.js';
+import {findHeadAnchor} from './hair.js';
 // Format readers; artwork is never bundled and is read from the selected local folder.
 export function decodeTexture(buffer){
  const d=new DataView(buffer),w=d.getInt32(0,true),h=d.getInt32(4,true),alpha=d.getUint8(8)!==0;
@@ -37,7 +38,8 @@ export async function loadArt(files,log){
   if(!hairCache.has(color)){const c=document.createElement('canvas');c.width=e.w;c.height=e.h;const g=c.getContext('2d');g.drawImage(page,e.x,e.y,e.w,e.h,0,0,e.w,e.h);g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,e.w,e.h);hairCache.set(color,c);}
   const c=hairCache.get(color),w=Math.max(2,Math.round(r*2)),h=Math.max(2,Math.round(w*c.height/c.width));ctx.drawImage(c,Math.round(x-w/2),Math.round(y-h/2),w,h);return true;
  }
- function spriteMetrics(name){const e=usable.get(String(name).toLowerCase());return e?{top:e.oy-e.fh,width:e.w,height:e.h}:null;}
+ const metricsCache=new Map();
+ function spriteMetrics(name){const key=String(name).toLowerCase();if(metricsCache.has(key))return metricsCache.get(key);const e=usable.get(key);if(!e)return null;const top=e.oy-e.fh,left=e.ox-e.fw/2;const metrics={top,width:e.w,height:e.h};const page=pages.get(e.page);if(e.w>0&&e.h>0&&e.w<=128&&e.h<=128&&e.x+e.w<=page.width&&e.y+e.h<=page.height){try{const pixels=page.getContext('2d').getImageData(e.x,e.y,e.w,e.h).data;metrics.head=findHeadAnchor(pixels,e.w,e.h,left,top);}catch{}}metricsCache.set(key,metrics);return metrics;}
  function sequence(prefixes,elapsed,step=6,loop=true){for(const p of prefixes){const f=chooseFrame(frames(p),elapsed,step,loop);if(f)return f;if(usable.has(p.toLowerCase()))return p.toLowerCase();}return null;}
  function animated(ctx,prefixes,x,y,elapsed,step=6,flip=false,anchor='center',loop=true){const f=sequence(prefixes,elapsed,step,loop);return !!f&&sprite(ctx,f,x,y,flip,anchor);}
  // Portraits are optional, and decoded from the user's local atlas only.
