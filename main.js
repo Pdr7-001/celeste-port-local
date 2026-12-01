@@ -9,6 +9,7 @@ import {chapters,initialRoom,completionTrigger,prologueExit,menuEdges,bottomExit
 import {decodeMap} from './map.js';
 import {loadArt} from './art.js';
 import {splitSubtitle,roundBox} from './visual.js';
+import {hairRoot,updateHair,drawHair,drawFringe,hairColor} from './hair.js';
 import {selectPad,readPad,mergeInput,isDualSense,neutral} from './gamepad.js';
 const $=id=>document.getElementById(id),log=s=>{$('log').textContent=($('log').textContent+s+'\n').slice(-24000);$('log').scrollTop=$('log').scrollHeight;};
 const action=(id,fn)=>$(id).addEventListener('click',()=>Promise.resolve().then(fn).catch(e=>log('Erro: '+e.message)));
@@ -17,7 +18,7 @@ let core;try{const response=await fetch('./core.wasm');if(!response.ok)throw Err
 let map,room,ri=0,mapFiles=[],currentId='',spawn=[0,0],generation=0,artToken=0,art=null,cam=[0,0],ticks=0,deaths=0,berries=0,collected=new Set(),items=[],deathDelay=0,transitionDelay=0,trail=[],soundOn=false,audio=null,anim=0,layerBack=null,layerFront=null;
 let pendingDrop=null,releaseAfterDeath=false,roomAssisted=false;
 let dialogData=new Map(),dialog=null,dialogSeen=new Set(),talkHeld=false,confirmHeld=false,talkRequested=false,dialogRelease=false;
-const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;let visualClock=0,visualLast=0,playerState='',playerSince=0;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;let visualClock=0,visualLast=0,playerState='',playerSince=0;const playerHair=[];let lastHairTick=-1;
 function closeDialog(){talkRequested=false;if(dialog){keys.clear();dialogRelease=true;}dialog=null;}
 function dialogueTick(){
  const talking=keys.has('KeyE')||(activePad?.mapping==='standard'&&!!activePad.buttons?.[3]?.pressed);
@@ -66,7 +67,7 @@ function loadRoom(i,arrival,strict=false){
  for(const e of room.entities)if(e.name.toLowerCase()==='jumpthru'&&Number.isFinite(e.x)&&Number.isFinite(e.y))core.platform(e.x,e.y,Number(e.width)||8);
  for(const e of room.entities)for(const seg of bridgeSegments(e,room))core.platform(seg.x,seg.y,seg.width);
  core.reset(...start);cam=[clamp(start[0]-160,0,Math.max(0,room.cols*8-320)),clamp(start[1]-90,0,Math.max(0,room.rows*8-180))];
- items=room.entities.filter(e=>Number.isFinite(e.x)&&Number.isFinite(e.y)).map((e,i)=>({...e,id:ri+':'+i,cooldown:0}));trail=[];playerState='';playerSince=ticks;deathDelay=0;transitionDelay=12;
+ items=room.entities.filter(e=>Number.isFinite(e.x)&&Number.isFinite(e.y)).map((e,i)=>({...e,id:ri+':'+i,cooldown:0}));trail=[];playerHair.length=0;lastHairTick=-1;playerState='';playerSince=ticks;deathDelay=0;transitionDelay=12;
  try{renderLayers();}catch(e){layerBack=layerFront=null;log('Camadas gráficas: '+e.message);}
  log(`${map.name} / ${room.name}: ${room.cols} × ${room.rows} tiles; ${items.length} entidades.`);
 }
@@ -108,7 +109,7 @@ function respawn(count=true){
  // An unconfirmed drop never changes the last checkpoint or its collectibles.
  if(pendingDrop){const old=pendingDrop;pendingDrop=null;loadRoom(old.index);spawn=[...old.spawn];collected=new Set(old.collected);berries=old.berries;}
  if(count){deaths++;beep(150,.15,'triangle');}
- core.reset(...spawn);trail=[];playerState='';playerSince=ticks;deathDelay=count?12:0;transitionDelay=12;releaseAfterDeath=true;
+ core.reset(...spawn);trail=[];playerHair.length=0;lastHairTick=-1;playerState='';playerSince=ticks;deathDelay=count?12:0;transitionDelay=12;releaseAfterDeath=true;
  for(const e of items)e.cooldown=0;
  saveCampaign();
 }
@@ -163,8 +164,11 @@ function playerPose(){
 function player(){
  const x=Math.round(core.player_x()),y=Math.round(core.player_y()),face=core.facing(),pose=playerPose();
  if(deathDelay)return;
- if(art?.sprite(ctx,pose.frame,x+3,y+10,face<0)||art?.sprite(ctx,'characters/player/idle00',x+3,y+10,face<0))return;
- ctx.fillStyle=core.dash_left()?'#e96364':'#71bff5';ctx.fillRect(x-2,y,8,4);ctx.fillStyle='#ffd7b1';ctx.fillRect(x+1,y+2,5,4);ctx.fillStyle='#93c9ea';ctx.fillRect(x,y+6,6,3);ctx.fillStyle='#3c465c';ctx.fillRect(x,y+9,6,2);
+ const root=hairRoot(x+3,y+10,face,pose.state,art?.spriteMetrics(pose.frame)),color=hairColor(core.dash_left(),core.dashing());
+ if(lastHairTick!==ticks||!playerHair.length){updateHair(playerHair,root,face,core.player_vx(),core.player_vy(),ticks,!playerHair.length,reducedMotion);lastHairTick=ticks;}
+ drawHair(ctx,art,playerHair,color);
+ if(art?.sprite(ctx,pose.frame,x+3,y+10,face<0)||art?.sprite(ctx,'characters/player/idle00',x+3,y+10,face<0)){drawFringe(ctx,art,root,face,color);return;}
+ ctx.fillStyle=color;ctx.fillRect(x-2,y,8,4);ctx.fillStyle='#ffd7b1';ctx.fillRect(x+1,y+2,5,4);ctx.fillStyle='#93c9ea';ctx.fillRect(x,y+6,6,3);ctx.fillStyle='#3c465c';ctx.fillRect(x,y+9,6,2);
 }
 function draw(){const px=core.player_x(),py=core.player_y(),maxX=Math.max(0,room.cols*8-320),maxY=Math.max(0,room.rows*8-180);cam[0]+=(clamp(px-157,0,maxX)-cam[0])*.12;cam[1]+=(clamp(py-85,0,maxY)-cam[1])*.12;const cx=Math.round(cam[0]),cy=Math.round(cam[1]);const g=ctx.createLinearGradient(0,0,0,180);g.addColorStop(0,'#19243d');g.addColorStop(1,'#30415c');ctx.fillStyle=g;ctx.fillRect(0,0,320,180);ctx.save();ctx.translate(-cx,-cy);const range=[Math.max(0,Math.floor(cx/8)),Math.max(0,Math.floor(cy/8)),Math.min(room.cols,Math.ceil((cx+320)/8)),Math.min(room.rows,Math.ceil((cy+180)/8))];if(layerBack)ctx.drawImage(layerBack,0,0);else drawTiles(ctx,false,...range);const decals=layer=>{for(const d of room.decals||[])if(d.layer===layer&&typeof d.texture==='string'&&Number.isFinite(d.x)&&Number.isFinite(d.y)){let path=d.texture.replace(/\\/g,'/').replace(/\.png$/i,'');if(!path.startsWith('decals/'))path='decals/'+path;const prefix=path.replace(/\d+$/,'');if(reducedMotion||!art?.animated(ctx,[prefix],d.x,d.y,ticks+Math.floor(d.x+d.y),9,Number(d.scaleX)<0,'center'))art?.sprite(ctx,path,d.x,d.y,Number(d.scaleX)<0,'center');}};decals('bgdecals');if(layerFront)ctx.drawImage(layerFront,0,0);else drawTiles(ctx,true,...range);for(const e of items)entityDraw(e);for(const p of trail){ctx.save();ctx.globalAlpha=p.t/22;if(!p.frame||!art?.sprite(ctx,p.frame,p.x+3,p.y+10,p.face<0)){ctx.fillStyle='#88d8ff';ctx.fillRect(p.x,p.y,6,10);}ctx.restore();}player();decals('fgdecals');ctx.restore();ctx.fillStyle='#111b2bd9';ctx.fillRect(4,4,92,17);ctx.font='7px monospace';ctx.fillStyle='#f1f4fc';ctx.fillText(`DASH ${core.dash_left()}   BERRY ${berries}`,8,11);ctx.fillStyle='#52617a';ctx.fillRect(8,15,82,3);ctx.fillStyle=core.energy()>20?'#8de0bd':'#ef7c7c';ctx.fillRect(8,15,82*core.energy()/110,3);const status=`Sala ${room.name} · ${berries} morangos · ${deaths} reinícios · ${core.dash_left()} dash`;if($('stats').textContent!==status)$('stats').textContent=status;} 
 let last=0,acc=0;function frame(t){if(visualLast&&!document.hidden&&mode!=='menu'&&!paused)visualClock+=Math.min(t-visualLast,100);visualLast=t;if(last)acc+=Math.min(t-last,100);last=t;pollPad();const hadDialog=!!dialog;dialogueTick();if(dialogRelease&&!padInput.some(Boolean)&&!keys.size&&!activePad?.buttons?.[3]?.pressed)dialogRelease=false;if(dialog||hadDialog||dialogRelease||mode==='menu'||mode==='loading'||paused||document.hidden||!document.hasFocus()){acc=0;}else while(acc>=1000/60&&mode!=='menu'&&mode!=='loading'&&!paused&&!dialog){update();acc-=1000/60;}if(mode!=='menu'){draw();drawDialogue();}requestAnimationFrame(frame);}

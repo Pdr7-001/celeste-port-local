@@ -16,3 +16,7 @@ O ZIP deve ser clássico, sem senha, com compressão store/deflate; até 1 GiB, 
 - Sequências de sprites do atlas local com cadência por estado, NPCs animados quando há frames disponíveis, efeitos de dash e itens/decorações animados.
 - Retratos opcionais do atlas local, identificação de quem fala, legendas com quebra de linha e revelação progressiva. Pressione continuar para completar o texto antes de avançar.
 - Recursos ausentes têm fallback; a reconstrução não reproduz o motor original nem todas as cenas. Nenhum recurso original incluído.
+
+
+## v0.5.6 — Cabelo da Madeline
+Camada de cabelo separada, com cinco nós, seguimento do movimento e cor ligada ao dash. Usa a textura local de cabelo quando encontrada, com desenho pixelado como alternativa. Posição e física visual aproximadas; não modifica colisões nem o progresso.
