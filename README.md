@@ -32,3 +32,7 @@ Cabelo mais cheio e comprido com raiz calculada a partir do topo da cabeça, cob
 
 ## v0.5.9 — Inicialização e tela cheia
 Botão global de tela cheia, diagnóstico de falha de inicialização e arquivos de release isolados do cache anterior. Os fontes na raiz são canônicos. Em futuras versões, copie todos os módulos e CSS para uma pasta de release nova, preserve o bootstrap, atualize HTML e manifesto de cache do SW. O WASM permanece na raiz.
+
+
+## v0.6.0 — Tela cheia limpa e retrato
+O retrato alternativo de Madeline recebe a mesma camada de cabelo da personagem. Retratos originais continuam prioritários. Durante tela cheia, apenas o canvas é mostrado (proporção 16:9 preservada); diálogos internos continuam visíveis. F alterna tela cheia, P pausa, Options no controle pausa; o menu de pausa aparece no canvas. Esc sai da tela cheia pelo navegador. Controles HTML de toque ficam ocultos nesse modo.
