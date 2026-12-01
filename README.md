@@ -24,3 +24,7 @@ Camada de cabelo separada, com cinco nós, seguimento do movimento e cor ligada 
 
 ## v0.5.7 — Ajuste do cabelo
 Ancoragem na parte superior do sprite local, silhueta mais compacta, ponta elevada e remoção da franja artificial que sobrepunha o rosto. Aproximação visual, sem alterações de física ou saves.
+
+
+## v0.5.8 — Volume do cabelo
+Cabelo mais cheio e comprido com raiz calculada a partir do topo da cabeça, cobertura pixelada da parte superior do sprite e uma mecha traseira de cinco segmentos. Mantém a face visível e as cores do dash. Aproximação visual, não reprodução do cabelo original do motor.
