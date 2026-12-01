@@ -1,6 +1,6 @@
 const SCOPE=self.registration.scope;
 const PREFIX='celeste-port-shell:'+SCOPE+':';
-const CACHE=PREFIX+'0.5.1';
+const CACHE=PREFIX+'0.5.2';
 const FILES=['index.html','style.css','main.js','art.js','campaign.js','dialog.js','gamepad.js','map.js','menu.js','route.js','safety.js','portable.js','pwa.js','zip.js','drive.js','core.wasm','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(f=>new Request(new URL(f,SCOPE),{cache:'reload'})));})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
