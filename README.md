@@ -40,3 +40,9 @@ O retrato alternativo de Madeline recebe a mesma camada de cabelo da personagem.
 
 ## v0.6.1 — Morangos
 Animações normais e aladas separadas pelo atributo winged do mapa; seleção de idle/flap do Sprites.xml local quando disponível; fallback de frames limitado para evitar animações de coleta durante a espera. Flutuação e colisão compartilham a posição. A fuga ao dash e o sistema original de transporte de morangos não foram alterados nesta atualização visual.
+
+
+## v0.6.2 — Acesso a salas extras
+- Passagens nos quatro lados verificam os limites e a posição segura nas duas salas. Quedas para salas reais abaixo não precisam de direção para baixo; quedas no vazio continuam sendo mortes. A cadeia de quedas mantém o último checkpoint confirmado até aterrissar.
+- Menu Explorar salas extras: lista todos os arquivos de mapa importados e suas salas, incluindo variantes B/C se presentes. O botão Verificar todos os mapas e salas informa erros de leitura, posições seguras e conectividade geométrica; não comprova a conclusão dos desafios.
+- Na campanha, Selecionar sala permite acesso assistido a qualquer sala com posição segura no capítulo atual. Não concede conclusão normal nem desbloqueia capítulos automaticamente. Salas sem posição segura não são abertas à força.

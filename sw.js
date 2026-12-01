@@ -1,7 +1,7 @@
 const SCOPE=self.registration.scope;
 const PREFIX='celeste-port-shell:'+SCOPE+':';
-const CACHE=PREFIX+'0.6.1';
-const FILES=["index.html","core.wasm","manifest.webmanifest","icon-192.png","icon-512.png","release-061/main.js","release-061/art.js","release-061/campaign.js","release-061/dialog.js","release-061/gamepad.js","release-061/map.js","release-061/menu.js","release-061/route.js","release-061/safety.js","release-061/portable.js","release-061/pwa.js","release-061/zip.js","release-061/visual.js","release-061/hair.js","release-061/berry.js","release-061/boot.js","release-061/style.css"];
+const CACHE=PREFIX+'0.6.2';
+const FILES=["index.html","core.wasm","manifest.webmanifest","icon-192.png","icon-512.png","release-062/main.js","release-062/art.js","release-062/campaign.js","release-062/dialog.js","release-062/gamepad.js","release-062/map.js","release-062/menu.js","release-062/route.js","release-062/safety.js","release-062/portable.js","release-062/pwa.js","release-062/zip.js","release-062/visual.js","release-062/hair.js","release-062/berry.js","release-062/access.js","release-062/boot.js","release-062/style.css"];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(f=>new Request(new URL(f,SCOPE),{cache:'reload'})));})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
 self.addEventListener('message',e=>{if(e.data==='activate')e.waitUntil(self.skipWaiting());});

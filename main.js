@@ -5,7 +5,8 @@ import {bridgeSegments,nextAssistedRoom} from './route.js';
 import {safePosition,clearPosition,findPosition,findSpawn,checkpointPosition} from './safety.js';
 import {loadDialog,npcInfo,dialoguePages,nearbyNPC} from './dialog.js';
 import {createMenu} from './menu.js';
-import {chapters,initialRoom,completionTrigger,prologueExit,menuEdges,bottomExit,sharedExit} from './campaign.js';
+import {chapters,initialRoom,completionTrigger,prologueExit,menuEdges} from './campaign.js';
+import {findEdgeExit,firstAccessibleRoom,inspectRooms} from './access.js';
 import {decodeMap} from './map.js';
 import {loadArt} from './art.js';
 import {splitSubtitle,roundBox} from './visual.js';
@@ -88,7 +89,7 @@ let importGeneration=0,assetBusy=false;
 const cacheNote=s=>{$('assetCacheStatus').textContent=s;};
 function setAssetBusy(value){assetBusy=value;for(const id of ['folder','cacheFolder','forgetAssets','localZip','zipFile'])$(id).disabled=value;}
 $('folder').addEventListener('change',async()=>{if(!$('folder').files.length||assetBusy||mode==='campaign'||mode==='loading')return;const files=[...$('folder').files];try{validateAssets(gameAssets(files));}catch(e){cacheNote(e.message);log(e.message);return;}++importGeneration;setAssetBusy(true);cacheNote('Guardando arquivos para uso offline…');try{navigator.storage?.persist?.().catch(()=>{});const n=await storeAssets(files);cacheNote(n+' arquivos guardados neste navegador.');}catch(e){cacheNote('Não foi possível guardar a nova pasta; disponível apenas nesta sessão: '+e.message);}finally{setAssetBusy(false);loadFiles(files);$('folder').value='';}});
-$('maps').addEventListener('change',async()=>{const n=$('maps').value;if(n===''||mode!=='lab')return;const token=++generation;try{const f=mapFiles[Number(n)];if(f.size>32*1024*1024)throw Error('Mapa maior que 32 MiB');const m=decodeMap(await f.arrayBuffer());if(token!==generation||mode!=='lab')return;const old=map;map=m;try{chooseMap(f.webkitRelativePath);}catch(e){map=old;throw e;}}catch(e){if(token===generation)log('Falha ao ler mapa: '+e.message);}});$('rooms').addEventListener('change',()=>{try{pendingDrop=null;releaseAfterDeath=false;loadRoom(Number($('rooms').value));}catch(e){$('rooms').value=String(ri);log(e.message);}});action('demo',demo);
+$('maps').addEventListener('change',async()=>{const n=$('maps').value;if(n===''||mode!=='lab')return;const token=++generation;try{const f=mapFiles[Number(n)];if(f.size>32*1024*1024)throw Error('Mapa maior que 32 MiB');const m=decodeMap(await f.arrayBuffer());if(token!==generation||mode!=='lab')return;const old=map;map=m;try{const start=firstAccessibleRoom(m.rooms);if(start<0)throw Error('Nenhuma sala tem posição segura no motor atual.');chooseMap(f.webkitRelativePath,start);$('roomAudit').textContent=m.rooms.length+' salas encontradas neste mapa. Selecione qualquer sala no menu acima.';}catch(e){map=old;throw e;}}catch(e){if(token===generation)log('Falha ao ler mapa: '+e.message);}});$('rooms').addEventListener('change',()=>{try{pendingDrop=null;releaseAfterDeath=false;loadRoom(Number($('rooms').value));}catch(e){$('rooms').value=String(ri);$('roomAudit').textContent='Não foi possível abrir a sala: '+e.message;log(e.message);}});action('demo',demo);
 const codes=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','Space','KeyC','KeyX','KeyZ','ShiftLeft','ShiftRight','KeyR','KeyE','Enter']);canvas.addEventListener('keydown',e=>{if(codes.has(e.code)){e.preventDefault();keys.add(e.code);if(e.code==='KeyR'&&!e.repeat&&!dialog&&!paused)respawn(false);}});addEventListener('keyup',e=>keys.delete(e.code));canvas.addEventListener('blur',()=>{keys.clear();if(mode!=='menu'&&!paused&&!window.celesteFullscreenChanging)setPaused(true);});addEventListener('blur',()=>{keys.clear();if(mode!=='menu'&&!paused)setPaused(true);});
 $('deadzone').addEventListener('input',()=>{$('deadzoneValue').textContent=$('deadzone').value+'%';});
 let activePad=null,padInput=neutral(),pauseHeld=false,paused=false;
@@ -127,31 +128,32 @@ const rectHit=(x,y,w,h,a,b,c,d)=>x<a+c&&x+w>a&&y<b+d&&y+h>b;
 function hazard(e){const n=e.name.toLowerCase(),w=Number(e.width)||8,h=Number(e.height)||8;if(n.includes('spikesup'))return [e.x,e.y-3,w,3];if(n.includes('spikesdown'))return [e.x,e.y,w,3];if(n.includes('spikesleft'))return [e.x-3,e.y,3,h];if(n.includes('spikesright'))return [e.x,e.y,3,h];if(n==='spinner')return [e.x-5,e.y-5,10,10];return null;}
 function enterRoom(i,tx,ty,drop=false){
  const origin=ri,r=map.rooms[i],vx=core.player_vx()||(r.x===room.x+room.width?90:r.x+r.width===room.x?-90:0),vy=core.player_vy()||(r.y+r.height===room.y?-100:0),a=clamp(tx-r.x-3,0,r.width-6),b=clamp(ty-r.y-5,0,r.height-10);
- if(drop)pendingDrop={index:ri,room:room.name,spawn:[...spawn],collected:[...collected],berries,stable:0};
- try{loadRoom(i,[a,b],true);if(!drop){core.impulse(vx,vy);saveCampaign();}updateTutorial();}
+ if(drop&&!pendingDrop)pendingDrop={index:ri,room:room.name,spawn:[...spawn],collected:[...collected],berries,stable:0};
+ try{loadRoom(i,[a,b],true);if(!drop){core.impulse(vx,vy);if(!pendingDrop)saveCampaign();}else core.impulse(vx,Math.max(1,vy));updateTutorial();}
  catch(e){log('Transição: '+e.message);if(!pendingDrop&&ri!==origin)loadRoom(origin);respawn();}
 }
 function roomTransition(ax,ay){
  if(deathDelay||releaseAfterDeath)return;
- const x=core.player_x(),y=core.player_y();
- const exit=bottomExit(map.rooms,ri,x,y);
- if(exit){
-  if(pendingDrop||exit.kind==='void'||ay<=0||core.player_vy()<=0){respawn();return;}
+ const x=core.player_x(),y=core.player_y(),vy=core.player_vy();
+ if(y>=room.height){
+  const exit=vy>0?findEdgeExit(map.rooms,ri,x,y,0,1):null;
+  if(!exit){respawn();return;}
   enterRoom(exit.index,exit.tx,exit.ty,true);return;
  }
- // Do not turn a falling collider at the bottom into a side exit or chapter completion.
- if(y+10>room.height||transitionDelay||pendingDrop)return;
- const W=room.width;let dx=0,dy=0;
- if(ax<0&&x<1.1)dx=-1;else if(ax>0&&x+6>W-1.1)dx=1;else if(ay<0&&y<1.1)dy=-1;
+ if(y+10>room.height||transitionDelay)return;
+ let dx=0,dy=0;
+ if(ax<0&&x<1.1)dx=-1;
+ else if(ax>0&&x+6>room.width-1.1)dx=1;
+ else if((ay<0||vy<-10)&&y<1.1)dy=-1;
  if(!dx&&!dy)return;
- const target=sharedExit(map.rooms,ri,x,y,dx,dy);
- if(!target){if(mode==='campaign'&&prologueExit(room,chapterIndex,dx,dy))finish(false);return;}
+ const target=findEdgeExit(map.rooms,ri,x,y,dx,dy);
+ if(!target){if(!pendingDrop&&mode==='campaign'&&prologueExit(room,chapterIndex,dx,dy))finish(false);return;}
  enterRoom(target.index,target.tx,target.ty);
 }
 function confirmDrop(){
  if(!pendingDrop)return;
  const x=core.player_x(),y=core.player_y();
- const safe=core.on_ground()&&y+10<=room.height&&core.free_at(x,y);
+ const safe=core.on_ground()&&safePosition(room,x,y)&&core.free_at(x,y);
  pendingDrop.stable=safe?pendingDrop.stable+1:0;
  if(pendingDrop.stable>=3){pendingDrop=null;saveCampaign();}
 }
@@ -192,8 +194,8 @@ async function storage(write){const k=key(),value=write?{pos:[core.player_x(),co
 action('save',async()=>{if(mode==='campaign'){saveCampaign();log('Progresso da campanha salvo.');return;}await storage(true);log('Progresso desta sala salvo localmente.');});action('restore',async()=>{if(mode==='campaign'){const record=menu.slot?.records[chapterIndex];if(record)restoreRecord(record);return;}const oldKey=key(),d=await storage(false),pos=Array.isArray(d)?d:d?.pos;if(mode!=='lab'||key()!==oldKey)return;if(!pos||!safePosition(room,...pos)||!core.free_at(...pos))throw Error('Nenhum save válido nesta sala');core.reset(...pos);if(!Array.isArray(d)){collected=new Set(d.collected||[]);berries=d.berries||0;deaths=d.deaths||0;}log('Progresso restaurado.');canvas.focus();});async function toggleSound(){audio??=new AudioContext();await audio.resume();soundOn=!soundOn;$('audio').textContent=soundOn?'Som: ligado':'Som: desligado';if(soundOn)beep(660);return soundOn;}action('audio',async()=>{await toggleSound();canvas.focus();});action('reset',()=>{respawn(false);canvas.focus();});
 let mode='menu',chapterIndex=-1,settingsOpen=false;
 function visibility(id,visible){$(id).hidden=!visible;}
-function panels(){const isMenu=mode==='menu',lab=mode==='lab';$('playPanel').inert=mode==='loading';visibility('front',isMenu);visibility('portablePanel',isMenu);visibility('gameHeader',lab);visibility('playPanel',!isMenu);visibility('labSelectors',lab);visibility('assetPanel',lab);visibility('controllerPanel',lab||(!isMenu&&settingsOpen));visibility('diagnostics',lab||(!isMenu&&settingsOpen));visibility('disclaimer',lab);visibility('assistNext',mode==='campaign');visibility('assistRoom',mode==='campaign');visibility('assetBack',isMenu);visibility('tutorial',mode==='campaign'&&chapterIndex===0);$('chapterLabel').textContent=lab?'Laboratório de mapas':chapters[chapterIndex]?.title||'';}
-function showMenu(){generation++;closeDialog();if(mode==='campaign')saveCampaign();mode='menu';setPaused(true);settingsOpen=false;panels();}
+function panels(){const isMenu=mode==='menu',lab=mode==='lab';$('playPanel').inert=mode==='loading';visibility('front',isMenu);visibility('portablePanel',isMenu);visibility('gameHeader',lab);visibility('playPanel',!isMenu);visibility('labSelectors',lab);visibility('assetPanel',lab);visibility('controllerPanel',lab||(!isMenu&&settingsOpen));visibility('diagnostics',lab||(!isMenu&&settingsOpen));visibility('disclaimer',lab);visibility('assistNext',mode==='campaign');visibility('assistRoom',mode==='campaign');visibility('roomAccess',mode==='campaign');if(mode!=='campaign')$('roomPicker').hidden=true;visibility('assetBack',isMenu);visibility('tutorial',mode==='campaign'&&chapterIndex===0);$('chapterLabel').textContent=lab?'Laboratório de mapas':chapters[chapterIndex]?.title||'';}
+function showMenu(){$('roomPicker').hidden=true;generation++;closeDialog();if(mode==='campaign')saveCampaign();mode='menu';setPaused(true);settingsOpen=false;panels();}
 function snapshot(){if(pendingDrop)return {room:pendingDrop.room,pos:[...pendingDrop.spawn],collected:[...pendingDrop.collected],berries:pendingDrop.berries,deaths};const pos=[core.player_x(),core.player_y()];return {room:room.name,pos:checkpointPosition(room,spawn,pos,core.on_ground()&&!deathDelay&&!releaseAfterDeath),collected:[...collected],berries,deaths};}
 function saveCampaign(){if(mode==='campaign'&&chapterIndex>=0&&room)menu.save(chapterIndex,{...snapshot(),roomAssisted});}
 function restoreRecord(record){roomAssisted=record.roomAssisted===true;pendingDrop=null;releaseAfterDeath=false;closeDialog();let i=map.rooms.findIndex(r=>r.name===record.room);if(i>=0){try{loadRoom(i);}catch(e){log('Checkpoint indisponível: '+e.message);i=-1;}}if(i>=0&&record.pos?.length===2&&safePosition(room,...record.pos)&&core.free_at(...record.pos))core.reset(...record.pos);else if(i<0)log('Checkpoint antigo não encontrado; usando a primeira sala.');collected=new Set(Array.isArray(record.collected)?record.collected:[]);berries=Number(record.berries)||0;deaths=Number(record.deaths)||0;dialogRelease=true;}
@@ -203,6 +205,10 @@ function finish(assisted){if(mode!=='campaign'||menu.busy||(!assisted&&(deathDel
 function assistRoom(){if(mode!=='campaign'||menu.busy)return;const i=nextAssistedRoom(map.rooms,ri,chapterIndex);if(i===null){finish(true);return;}loadRoom(i);pendingDrop=null;releaseAfterDeath=false;roomAssisted=true;saveCampaign();updateTutorial();setPaused(false);canvas.focus();}
 function lab(){closeDialog();mode='lab';chapterIndex=-1;panels();demo();if(mapFiles.length){$('maps').value='0';$('maps').dispatchEvent(new Event('change'));}setPaused(false);canvas.focus();}
 const menu=createMenu({showMenu,play:playChapter,saveNow:saveCampaign,lab,pick:()=>$('folder').click(),zip:()=>{if(!assetBusy)$('zipFile').click();},assets:()=>{visibility('assetPanel',true);$('folder').focus();$('assetPanel').scrollIntoView({block:'nearest'});},controller:()=>{visibility('controllerPanel',true);$('deadzone').focus();$('controllerPanel').scrollIntoView({block:'nearest'});},toggleSound:async()=>{const on=await toggleSound();$('menuNotice').textContent=on?'Som ligado.':'Som desligado.';},fullscreen:()=>window.celesteFullscreen()});
+action('roomAccess',()=>{if(mode!=='campaign'||pendingDrop)return;setPaused(true);const select=$('chapterRooms');select.replaceChildren(...map.rooms.map((r,i)=>new Option(r.name+' ('+(i+1)+'/'+map.rooms.length+')',i)));select.value=String(ri);$('roomPicker').hidden=false;$('roomPickerNote').textContent='Escolha qualquer sala deste capítulo. A mudança será registrada como assistida.';select.focus();});
+action('closeRoomPicker',()=>{$('roomPicker').hidden=true;setPaused(false);});
+action('jumpRoom',()=>{if(mode!=='campaign'||pendingDrop)return;const i=Number($('chapterRooms').value);if(!Number.isInteger(i)||!map.rooms[i])return;if(i!==ri){if(!confirm('Abrir esta sala e registrar o capítulo como assistido?'))return;try{loadRoom(i);roomAssisted=true;releaseAfterDeath=false;saveCampaign();updateTutorial();}catch(e){$('roomPickerNote').textContent=e.message;return;}}$('roomPicker').hidden=true;setPaused(false);});
+let auditing=false;action('auditRooms',async()=>{if(auditing)return;auditing=true;$('auditRooms').disabled=true;const list=[...mapFiles],out=$('roomAudit'),token=artToken;let total=0,access=0,missing=0,unlinked=0,errors=0;const lines=[];try{for(let i=0;i<list.length;i++){if(token!==artToken||mode!=='lab')break;const f=list[i];out.textContent='Analisando '+(i+1)+'/'+list.length+': '+f.name;await new Promise(resolve=>setTimeout(resolve,0));try{if(f.size>32*1024*1024)throw Error('Mapa excede limite');const data=decodeMap(await f.arrayBuffer()),chapter=chapters.findIndex(c=>c.file.toLowerCase()===f.name.toLowerCase()),start=firstAccessibleRoom(data.rooms,initialRoom(data.rooms,chapter));const audit=inspectRooms(data.rooms,start);total+=audit.total;access+=audit.accessible;missing+=audit.blocked.length;unlinked+=audit.unreachable.length;lines.push(f.name+': '+audit.accessible+'/'+audit.total+' com posição segura; '+audit.reachable+' ligados pelo grafo'+(audit.unreachable.length?' | sem ligação geométrica: '+audit.unreachable.join(', '):'')+(audit.blocked.length?' | sem posição segura: '+audit.blocked.join(', '):''));}catch(e){errors++;lines.push(f.name+': erro — '+e.message);}}out.textContent='Mapas analisados: '+lines.length+'/'+list.length+' | salas: '+total+' | posição segura: '+access+' | sem posição segura: '+missing+' | sem ligação geométrica: '+unlinked+' | erros de leitura: '+errors+'\n'+(lines.join('\n')||'Importe seus arquivos primeiro.')+'\nA verificação geométrica não garante que os desafios e entidades sejam completáveis.';}finally{auditing=false;$('auditRooms').disabled=false;}});
 action('talk',()=>{if(paused)return;talkRequested=true;canvas.focus();});action('home',()=>{saveCampaign();menu.show('main');});action('resumeGame',()=>setPaused(false));action('pauseReset',()=>{respawn(false);setPaused(false);});action('pauseHome',()=>{saveCampaign();menu.show('main');});$('pauseMenu').addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();pauseFocus(pauseSelection+(['ArrowUp','ArrowLeft'].includes(e.code)?-1:1));}else if(e.code==='Escape'){e.preventDefault();setPaused(false);}});action('assetBack',()=>{visibility('assetPanel',false);menu.show('main');});action('gameOptions',()=>{settingsOpen=!settingsOpen;panels();});action('assistRoom',()=>{if(confirm('Passar esta sala com ajuda? O capítulo será registrado como assistido.'))assistRoom();else if(mode==='campaign')setPaused(false);});action('assistNext',()=>{if(confirm('Avançar sem concluir este capítulo? O save registrará avanço assistido, não conclusão.'))finish(true);});
 canvas.addEventListener('keydown',e=>{
  if(e.code==='KeyF'&&!e.repeat){e.preventDefault();window.celesteFullscreen();return;}
