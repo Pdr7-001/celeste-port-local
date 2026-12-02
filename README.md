@@ -9,7 +9,7 @@ Celeste Web — Independent Port
 - Os recursos necessários ficam no IndexedDB, sujeitos à disponibilidade de espaço e à limpeza de dados. O modo Visitante pode apagar os dados ao sair.
 - Não são enviados arquivos proprietários ao GitHub. Os saves permanecem locais.
 
-O ZIP deve ser clássico, sem senha, com compressão store/deflate; até 1 GiB, com recursos extraídos limitados a 768 MiB e 96 MiB por arquivo. RAR, 7z e ZIP64 não são suportados.
+O ZIP deve ser clássico, sem senha, com compressão store/deflate; até 1 GiB, com recursos extraídos limitados a 768 MiB e 96 MiB por arquivo. RAR é suportado a partir da v0.6.4. 7z e ZIP64 não são suportados.
 
 
 ## v0.5.5 — Animações e diálogos
@@ -50,3 +50,6 @@ Animações normais e aladas separadas pelo atributo winged do mapa; seleção d
 
 ## v0.6.3 — Passagens secretas na campanha
 Removidos o menu de salas extras e o seletor de salas do capítulo. Paredes falsas e blocos de cobertura se revelam ao entrar; blocos de dash alinhados ao grid usam colisões e se quebram ao contato com dash, respeitando a opção de permanência. Usa posições e tiletype dos mapas locais. Mantém as ligações geométricas das salas. Blocos fora do grid, outros mecanismos e a completabilidade de todos os mapas ainda não foram verificados; não há garantia de fidelidade integral.
+
+## v0.6.4 — Importação RAR
+O botão Importar ZIP / RAR aceita RAR 4/5 de volume único, sem senha, com descompactação local em worker WebAssembly. Os mesmos filtros de recursos e limites do ZIP são aplicados (1 GiB de entrada, 768 MiB de recursos, 96 MiB por arquivo). O descompactador faz parte do cache offline, sem CDN. Importação por pasta e ZIP, saves e jogabilidade permanecem inalterados. Arquivos divididos ou protegidos por senha devem ser extraídos localmente antes de importar a pasta.

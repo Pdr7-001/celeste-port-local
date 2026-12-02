@@ -1,7 +1,7 @@
 const SCOPE=self.registration.scope;
 const PREFIX='celeste-port-shell:'+SCOPE+':';
-const CACHE=PREFIX+'0.6.3';
-const FILES=["index.html","core.wasm","manifest.webmanifest","icon-192.png","icon-512.png","release-063/main.js","release-063/art.js","release-063/campaign.js","release-063/dialog.js","release-063/gamepad.js","release-063/map.js","release-063/menu.js","release-063/route.js","release-063/safety.js","release-063/portable.js","release-063/pwa.js","release-063/zip.js","release-063/visual.js","release-063/hair.js","release-063/berry.js","release-063/access.js","release-063/secret.js","release-063/boot.js","release-063/style.css"];
+const CACHE=PREFIX+'0.6.4';
+const FILES=["index.html","core.wasm","manifest.webmanifest","icon-192.png","icon-512.png","release-064/main.js","release-064/art.js","release-064/campaign.js","release-064/dialog.js","release-064/gamepad.js","release-064/map.js","release-064/menu.js","release-064/route.js","release-064/safety.js","release-064/portable.js","release-064/pwa.js","release-064/zip.js","release-064/visual.js","release-064/hair.js","release-064/berry.js","release-064/access.js","release-064/secret.js","release-064/boot.js","release-064/style.css","release-064/archive.js","release-064/rar.js","release-064/rar-worker.js","vendor/rar/unrar.mjs","vendor/rar/unrar.wasm"];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(f=>new Request(new URL(f,SCOPE),{cache:'reload'})));})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
 self.addEventListener('message',e=>{if(e.data==='activate')e.waitUntil(self.skipWaiting());});

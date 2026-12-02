@@ -1,0 +1,3 @@
+node-unrar-js 2.0.2 (MIT), browser ESM bundled with esbuild 0.25.12.
+Corresponding source: https://github.com/YuJianrong/node-unrar.js/tree/v2.0.2
+UnRAR 6.1.7 source: https://www.rarlab.com/rar/unrarsrc-6.1.7.tar.gz

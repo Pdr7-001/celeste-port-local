@@ -6,7 +6,7 @@ export function zipEntries(buffer){
  const v=new DataView(buffer), n=v.byteLength, u16=o=>v.getUint16(o,true),u32=o=>v.getUint32(o,true);
  if(n<22||n>MAX_ARCHIVE)fail('ZIP inválido ou maior que 1 GiB.');
  let e=-1;for(let i=n-22;i>=Math.max(0,n-65557);i--)if(u32(i)===0x06054b50&&i+22+u16(i+20)===n){e=i;break;}
- if(e<0)fail('Arquivo não é ZIP válido. RAR/7z não são suportados.');
+ if(e<0)fail('Arquivo não é ZIP válido.');
  const count=u16(e+10),size=u32(e+12),start=u32(e+16);
  if(u16(e+4)||u16(e+6)||u16(e+8)!==count||count===65535||start+size>e||count>20000)fail('ZIP dividido, ZIP64 ou diretório inválido.');
  const dec=new TextDecoder('utf-8',{fatal:true}), result=[],seen=new Set();let p=start,total=0;
