@@ -23,7 +23,7 @@
 <div class="nav-label system-label">SISTEMA</div>
 <nav><button class="nav" data-view="compatibilidade"><span aria-hidden="true">◈</span> Compatibilidade</button></nav>
 </div>
-<div class="sidebar-foot"><span class="live-dot"></span><div><strong>Hub web</strong><small>Versão 1.1</small></div></div>
+<div class="sidebar-foot"><span class="live-dot"></span><div><strong>Hub web</strong><small>Versão 1.2</small></div></div>
 </aside>
 <main class="main">
 <header class="top">
@@ -32,15 +32,15 @@
 </header>
 <section id="library-view">
 <div class="welcome"><div><p class="pretitle">SUA COLEÇÃO</p><h1 id="heading">Biblioteca de jogos</h1><p id="subheading">Seus projetos de jogos, em um só lugar.</p></div><div class="library-count"><strong id="count">02</strong><span>projetos</span></div></div>
-<div class="toolbar"><div class="tabs"><button class="pill active" data-filter="all">Todos</button><button class="pill" data-filter="pc">PC adaptado</button></div><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar jogo..." aria-label="Buscar jogo"></label></div>
+<div class="toolbar"><div class="tabs"><button class="pill active" data-filter="all">Todos</button><button class="pill" data-filter="pc">PC adaptado</button><button class="pill" data-filter="web">Web nativo</button></div><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar jogo..." aria-label="Buscar jogo"></label></div>
 <div class="section-line"><h2 id="section-title">Todos os projetos</h2><span id="result-count">2 jogos</span></div>
 <div id="cards" class="cards"></div>
-<div class="note" id="note"><span class="note-icon" aria-hidden="true">⇄</span><div><strong>Importe seus arquivos uma vez. Jogue novamente sem selecionar a pasta.</strong><p>O Nexus e os dois projetos utilizam a mesma origem GitHub Pages. Os recursos ficam no armazenamento local do navegador e são lidos em memória durante a execução. Se o navegador apagar os dados, será necessário importar novamente.</p></div></div>
+<div class="note" id="note"><span class="note-icon" aria-hidden="true">⇄</span><div><strong>Carregamento automático: recursos próprios baixados; arquivos locais reutilizados.</strong><p>Nexus Circuit baixa seu pacote original sem importar nada. Celeste e Vale Web restauram os recursos já autorizados neste navegador; a primeira importação é necessária se não existir uma cópia local.</p></div></div>
 </section>
 <section id="diagnostics-view" hidden>
 <div class="welcome"><div><p class="pretitle">SISTEMA</p><h1>Compatibilidade</h1><p>Verifique os recursos disponíveis no seu navegador.</p></div></div>
 <div class="diag-grid" id="diagnostics"></div>
-<div class="panel stack"><h2>Plataformas e formatos</h2><div class="runtime-row"><div><strong>PC — projetos adaptados para web</strong><p>HTML5, Canvas e módulos WebAssembly dos projetos existentes.</p></div><span class="good">Cadastrado</span></div><div class="runtime-row"><div><strong>Binários Windows e Linux</strong><p>EXE, DLL e executáveis nativos não são executados pelo hub.</p></div><span class="muted">Não suportado</span></div><div class="runtime-row"><div><strong>Android e consoles</strong><p>Nenhum runtime ou jogo dessas plataformas foi integrado.</p></div><span class="muted">Não suportado</span></div></div>
+<div class="panel stack"><h2>Plataformas e formatos</h2><div class="runtime-row"><div><strong>PC — projetos adaptados para web</strong><p>HTML5, Canvas e módulos WebAssembly dos projetos existentes; jogos web nativos com recursos próprios.</p></div><span class="good">Cadastrado</span></div><div class="runtime-row"><div><strong>Binários Windows e Linux</strong><p>EXE, DLL e executáveis nativos não são executados pelo hub.</p></div><span class="muted">Não suportado</span></div><div class="runtime-row"><div><strong>Android e consoles</strong><p>Nenhum runtime ou jogo dessas plataformas foi integrado.</p></div><span class="muted">Não suportado</span></div></div>
 <button class="secondary" id="refresh-diagnostics">Verificar novamente</button>
 </section>
 <footer><span>NEXUS · Game Hub</span><span>Arquivos de jogos não são enviados pelo hub.</span></footer>

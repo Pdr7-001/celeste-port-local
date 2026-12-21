@@ -11,3 +11,6 @@ Launcher estático, modular e independente para projetos autorizados. Os dois pr
 O player incorporado usa iframe externo e não executa EXEs, APKs, ROMs, DLLs ou código nativo. O próprio jogo gerencia arquivos, controles e saves. O armazenamento do iframe pode ser particionado; abrir diretamente em nova aba preserva a origem existente. Uma publicação bem-sucedida do GitHub Pages não equivale à confirmação de jogabilidade com arquivos comerciais. Nenhum arquivo comercial foi usado nos testes.
 
 O deploy GitHub Pages fica em /celeste-port-local/nexus/; somente o código do hub é publicado. Recursos de jogos permanecem no armazenamento local.
+
+## v1.2
+O Nexus Circuit é um jogo original que demonstra download automático de pacote próprio via Fetch/ReadableStream, conferência do tamanho e SHA-256, cache e leitura do pacote em memória. As fases são próprias e todos os objetivos têm caminho alcançável. O catálogo consulta somente os dois bancos de recursos já existentes em modo somente leitura. Celeste e Vale Web continuam dependendo da primeira importação local autorizada quando não há cache. Nenhum recurso comercial é distribuído.
