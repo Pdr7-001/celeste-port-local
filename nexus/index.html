@@ -16,14 +16,14 @@
 <div class="sidebar-body">
 <div class="nav-label">BIBLIOTECA</div>
 <nav aria-label="Menu principal">
-<button class="nav active" data-view="biblioteca"><span aria-hidden="true">▦</span> Todos os jogos <b id="total">2</b></button>
+<button class="nav active" data-view="biblioteca"><span aria-hidden="true">▦</span> Todos os jogos <b id="total">4</b></button>
 <button class="nav" data-view="favoritos"><span aria-hidden="true">☆</span> Favoritos</button>
 <button class="nav" data-view="historico"><span aria-hidden="true">◷</span> Recentes</button>
 </nav>
 <div class="nav-label system-label">SISTEMA</div>
 <nav><button class="nav" data-view="compatibilidade"><span aria-hidden="true">◈</span> Compatibilidade</button></nav>
 </div>
-<div class="sidebar-foot"><span class="live-dot"></span><div><strong>Hub web</strong><small>Versão 1.2</small></div></div>
+<div class="sidebar-foot"><span class="live-dot"></span><div><strong>Hub web</strong><small>Versão 1.3</small></div></div>
 </aside>
 <main class="main">
 <header class="top">
@@ -31,16 +31,16 @@
 <div class="top-actions"><span class="controller" id="controller"><span aria-hidden="true">♧</span> <span id="controller-text">Controle não detectado</span></span><button id="full-hub" class="icon-btn" title="Tela cheia do hub" aria-label="Tela cheia do hub">⛶</button></div>
 </header>
 <section id="library-view">
-<div class="welcome"><div><p class="pretitle">SUA COLEÇÃO</p><h1 id="heading">Biblioteca de jogos</h1><p id="subheading">Seus projetos de jogos, em um só lugar.</p></div><div class="library-count"><strong id="count">02</strong><span>projetos</span></div></div>
+<div class="welcome"><div><p class="pretitle">SUA COLEÇÃO</p><h1 id="heading">Biblioteca de jogos</h1><p id="subheading">Seus projetos de jogos, em um só lugar.</p></div><div class="library-count"><strong id="count">04</strong><span>projetos</span></div></div>
 <div class="toolbar"><div class="tabs"><button class="pill active" data-filter="all">Todos</button><button class="pill" data-filter="pc">PC adaptado</button><button class="pill" data-filter="web">Web nativo</button></div><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar jogo..." aria-label="Buscar jogo"></label></div>
-<div class="section-line"><h2 id="section-title">Todos os projetos</h2><span id="result-count">2 jogos</span></div>
+<div class="section-line"><h2 id="section-title">Todos os projetos</h2><span id="result-count">4 jogos</span></div>
 <div id="cards" class="cards"></div>
-<div class="note" id="note"><span class="note-icon" aria-hidden="true">⇄</span><div><strong>Carregamento automático: recursos próprios baixados; arquivos locais reutilizados.</strong><p>Nexus Circuit baixa seu pacote original sem importar nada. Celeste e Vale Web restauram os recursos já autorizados neste navegador; a primeira importação é necessária se não existir uma cópia local.</p></div></div>
+<div class="note" id="note"><span class="note-icon" aria-hidden="true">⇄</span><div><strong>Carregamento automático: recursos próprios baixados; arquivos locais reutilizados.</strong><p>Nexus Circuit baixa seu pacote original sem importar nada. Celeste e Vale Web restauram os recursos já autorizados neste navegador; a primeira importação é necessária se não existir uma cópia local. MiSide requer uma build Unity WebGL compatível ou execução remota.</p></div></div>
 </section>
 <section id="diagnostics-view" hidden>
 <div class="welcome"><div><p class="pretitle">SISTEMA</p><h1>Compatibilidade</h1><p>Verifique os recursos disponíveis no seu navegador.</p></div></div>
 <div class="diag-grid" id="diagnostics"></div>
-<div class="panel stack"><h2>Plataformas e formatos</h2><div class="runtime-row"><div><strong>PC — projetos adaptados para web</strong><p>HTML5, Canvas e módulos WebAssembly dos projetos existentes; jogos web nativos com recursos próprios.</p></div><span class="good">Cadastrado</span></div><div class="runtime-row"><div><strong>Binários Windows e Linux</strong><p>EXE, DLL e executáveis nativos não são executados pelo hub.</p></div><span class="muted">Não suportado</span></div><div class="runtime-row"><div><strong>Android e consoles</strong><p>Nenhum runtime ou jogo dessas plataformas foi integrado.</p></div><span class="muted">Não suportado</span></div></div>
+<div class="panel stack"><h2>Plataformas e formatos</h2><div class="runtime-row"><div><strong>PC — projetos adaptados para web</strong><p>HTML5, Canvas e módulos WebAssembly dos projetos existentes; adaptador Unity WebGL experimental e jogos web nativos.</p></div><span class="good">Cadastrado</span></div><div class="runtime-row"><div><strong>Binários Windows e Linux</strong><p>EXE, DLL e executáveis nativos não são executados pelo hub.</p></div><span class="muted">Não suportado</span></div><div class="runtime-row"><div><strong>Android e consoles</strong><p>Nenhum runtime ou jogo dessas plataformas foi integrado.</p></div><span class="muted">Não suportado</span></div></div>
 <button class="secondary" id="refresh-diagnostics">Verificar novamente</button>
 </section>
 <footer><span>NEXUS · Game Hub</span><span>Arquivos de jogos não são enviados pelo hub.</span></footer>

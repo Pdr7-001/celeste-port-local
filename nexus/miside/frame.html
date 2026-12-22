@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; connect-src blob: data:; worker-src blob:; img-src blob: data:; media-src blob: data:; style-src 'unsafe-inline'; font-src blob: data:; base-uri 'none'; form-action 'none'"><style>html,body,canvas{width:100%;height:100%;margin:0;background:#000;display:block;overflow:hidden}</style></head><body><canvas id="unity" tabindex="0"></canvas><script>
+'use strict';
+const urls=[];
+let started=false;
+const send=(type,fields={})=>parent.postMessage({type,...fields},'*');
+const fail=e=>send('error',{message:String(e?.message||e||'Falha na inicialização')});
+function url(file,type){const u=URL.createObjectURL(new Blob([file],{type}));urls.push(u);return u;}
+addEventListener('message',async e=>{
+ if(self.origin!=='null'||parent===self||e.source!==parent||e.data?.type!=='start'||started)return;
+ started=true;
+ try{
+  const {files,name}=e.data;
+  const dataUrl=url(files.data,'application/octet-stream'), frameworkUrl=url(files.framework,'text/javascript'),codeUrl=url(files.code,'application/wasm');
+  const script=document.createElement('script');script.src=url(files.loader,'text/javascript');
+  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Falha no loader Unity'));document.head.append(script)});
+  if(typeof createUnityInstance!=='function')throw Error('createUnityInstance indisponível');
+  await createUnityInstance(document.querySelector('canvas'),{dataUrl,frameworkUrl,codeUrl,companyName:'Local',productName:String(name),productVersion:'local',showBanner:(m,t)=>{if(t==='error')fail(m)}},value=>send('progress',{value}));
+  send('running');
+ }catch(e){fail(e)}
+});
+addEventListener('error',e=>fail(e.error||e.message));
+addEventListener('unhandledrejection',e=>fail(e.reason));
+addEventListener('pagehide',()=>urls.forEach(u=>URL.revokeObjectURL(u)));
+if(self.origin==='null'&&parent!==self)send('ready');
+</script></body></html>

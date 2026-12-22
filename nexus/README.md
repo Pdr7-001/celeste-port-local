@@ -14,3 +14,6 @@ O deploy GitHub Pages fica em /celeste-port-local/nexus/; somente o código do h
 
 ## v1.2
 O Nexus Circuit é um jogo original que demonstra download automático de pacote próprio via Fetch/ReadableStream, conferência do tamanho e SHA-256, cache e leitura do pacote em memória. As fases são próprias e todos os objetivos têm caminho alcançável. O catálogo consulta somente os dois bancos de recursos já existentes em modo somente leitura. Celeste e Vale Web continuam dependendo da primeira importação local autorizada quando não há cache. Nenhum recurso comercial é distribuído.
+
+## v1.3 — MiSide / Unity WebGL
+O cartão abre `miside/`, um adaptador experimental que identifica builds Unity WebGL modernas com quatro arquivos não comprimidos (`.loader.js`, `.framework.js`, `.wasm`, `.data`). A execução ocorre em iframe de origem opaca, sem acesso aos caches do hub. Não converte a instalação Windows e não inclui uma build de MiSide. Há um acesso opcional ao Shadow PC oficial em nova aba para executar uma cópia Windows adquirida separadamente; requer assinatura e disponibilidade regional. O jogo não foi testado. Builds com StreamingAssets, threads, compressão ou armazenamento persistente não são suportadas por este protótipo.

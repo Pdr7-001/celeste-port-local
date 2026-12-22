@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inspectBuild} from './build.mjs';
+const file=(name,body)=>new File([body],name);
+const wasm=Uint8Array.of(0,97,115,109,1,0,0,0);
+const build=()=>[file('game.loader.js','function createUnityInstance(){}'),file('game.framework.js','js'),file('game.data','data'),file('game.wasm',wasm)];
+test('recognizes modern uncompressed build',async()=>{const found=await inspectBuild(build());assert.equal(found.name,'game');assert.equal(found.files.code.name,'game.wasm')});
+test('rejects Windows installation',async()=>{await assert.rejects(inspectBuild([file('MiSide.exe','MZ')]),/Windows/)});
+test('rejects missing file',async()=>{await assert.rejects(inspectBuild(build().slice(0,3)),/ausente/)});
+test('rejects invalid wasm',async()=>{const files=build();files[3]=file('game.wasm','MZ');await assert.rejects(inspectBuild(files),/WebAssembly/)});
+test('rejects compressed build',async()=>{const files=build();files[3]=file('game.wasm.br','abc');await assert.rejects(inspectBuild(files),/comprimida/)});
+test('rejects more than one candidate',async()=>{await assert.rejects(inspectBuild([...build(),file('other.loader.js','x')]),/somente uma/)});
