@@ -2,12 +2,13 @@ import {MAX_RAR,localFile} from './archive-core.mjs';
 import {unpackZipBuild} from './zip.mjs';
 import {rarVersion} from '../../rar.js';
 import {selectUnityEntries} from '../unity/archive-selection.mjs';
+import {selectWindowsEntries} from '../windows/package.mjs';
 export async function unpackArchive(file,{progress=()=>{},status=()=>{},signal,mode='webgl'}={}){
  if(!file?.size)throw Error('Selecione um ZIP ou RAR válido.');
  signal?.throwIfAborted();
  const head=new Uint8Array(await file.slice(0,8).arrayBuffer()), version=rarVersion(head);
  if(!version){
-  if(head[0]===80&&head[1]===75){status('ZIP detectado. Verificando diretório…');return unpackZipBuild(file,progress,signal,mode==='unity'?selectUnityEntries:undefined);}
+  if(head[0]===80&&head[1]===75){status('ZIP detectado. Verificando diretório…');return unpackZipBuild(file,progress,signal,mode==='unity'?selectUnityEntries:mode==='windows'?selectWindowsEntries:undefined);}
   throw Error('Formato não reconhecido. Selecione ZIP ou RAR 4/5.');
  }
  if(file.size>MAX_RAR)throw Error('RAR maior que 1 GiB. Descompacte e selecione a pasta.');

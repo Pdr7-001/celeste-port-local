@@ -1,0 +1,82 @@
+"""Prepare the pinned upstream runtime locally; no game files are packaged."""
+import argparse
+import hashlib
+import json
+import pathlib
+import tarfile
+
+SHA256 = '2fed63e255240331a2fe1506bb2b05a3e6a658d0d8da1e83989d3a188462595e'
+HOOK = "  // The desktop: one canvas, the scene compositor's."
+SPAWN = "const proc = sys.spawn(argv, { env, cwd: nt.cwd ?? '/' });"
+
+def patch(source):
+    if source.count(HOOK) != 1 or source.count(SPAWN) != 1:
+        raise ValueError('Pinned loader does not match integration anchors')
+    source = source.replace(HOOK, r"""  let nexusCwd;
+  if (opts.nexusFiles) {
+    const prefix = envObject(nt.env).WINEPREFIX;
+    if (typeof prefix !== 'string' || !prefix.startsWith('/') || prefix.includes('..'))
+      throw new Error('Wine prefix not available in launch manifest');
+    nexusCwd = (prefix.endsWith('/') ? prefix.slice(0, -1) : prefix) + '/drive_c/Nexus/game';
+    const local = Object.create(null);
+    for (const [path, blob] of Object.entries(opts.nexusFiles)) {
+      if (!(blob instanceof Blob) || path.split('/').some(s => !s || s === '.' || s === '..' || s.includes(String.fromCharCode(92)) || s.includes(':')))
+        throw new Error('Invalid guest game path');
+      local[nexusCwd + '/' + path] = blob;
+    }
+    if (!Object.hasOwn(opts.nexusFiles, opts.nexusEntry)) throw new Error('Missing guest executable');
+    fs.addFiles(local);
+  }
+""" + HOOK)
+    return source.replace(SPAWN, "const proc = sys.spawn(argv, { env, cwd: nexusCwd ?? nt.cwd ?? '/' });")
+
+def assemble(archive, dest):
+    with archive.open('rb') as f:
+        if hashlib.file_digest(f, 'sha256').hexdigest() != SHA256:
+            raise ValueError('Upstream release SHA-256 mismatch')
+    if dest.exists():
+        raise ValueError('Output must be a new directory')
+    with tarfile.open(archive, 'r:') as tf:
+        members = tf.getmembers()
+        manifests = [pathlib.PurePosixPath(m.name) for m in members if m.isfile() and m.name.endswith('site/windemo.mjs')]
+        if len(manifests) != 1:
+            raise ValueError('Ambiguous upstream archive layout')
+        root = manifests[0].parent.parent
+        dest.mkdir(parents=True)
+        for m in members:
+            p = pathlib.PurePosixPath(m.name)
+            if p.is_absolute() or '..' in p.parts or '\\' in m.name or ':' in m.name:
+                raise ValueError('Unsafe archive path')
+            if not p.is_relative_to(root):
+                continue
+            rel = p.relative_to(root)
+            if not rel.parts:
+                continue
+            # Keep all runtime support directories including lazily-loaded data.
+            if rel.parts[0] not in {'site','rt','vendor','project','pack.json','credits.html','credits','LICENSE','LICENSES','COPYING','NOTICE','licenses','_headers'}:
+                continue
+            if m.isdir():
+                continue
+            if not m.isfile():
+                raise ValueError('Unexpected non-regular runtime entry: '+m.name)
+            out = dest.joinpath(*rel.parts)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with tf.extractfile(m) as src, out.open('xb') as dst:
+                while chunk := src.read(1024*1024):
+                    dst.write(chunk)
+    loader = dest / 'site/windemo.mjs'
+    manifest = json.loads((dest / 'project/build/web/nt.json').read_text(encoding='utf-8'))
+    if not any(e.startswith('WINEPREFIX=/') for e in manifest.get('env', [])):
+        raise ValueError('Wine prefix missing from upstream manifest')
+    for path in ('rt/index.mjs','rt/fs.mjs','rt/windows-compositor.mjs','rt/gl.mjs','pack.json','vendor/zstddec-stream.mjs'):
+        if not (dest / path).is_file():
+            raise ValueError('Missing runtime dependency: '+path)
+    loader.write_text(patch(loader.read_text(encoding='utf-8')), encoding='utf-8')
+    (dest / 'nexus-runtime.json').write_text(json.dumps({'nexusDirect':True,'upstream':'site-2026-11-23','sha256':SHA256}),encoding='utf-8')
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('archive', type=pathlib.Path)
+    parser.add_argument('output', type=pathlib.Path)
+    args=parser.parse_args()
+    assemble(args.archive,args.output)

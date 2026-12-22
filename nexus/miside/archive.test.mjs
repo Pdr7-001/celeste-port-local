@@ -68,3 +68,12 @@ for(const [kind,make] of [['ZIP store',f=>zip(f,0)],['ZIP deflate',f=>zip(f)],['
   });
  }
 }
+
+for(const [kind,make] of [['ZIP store',f=>zip(f,0)],['ZIP deflate',f=>zip(f)],['RAR4',rar4],['RAR5',rar5]]){
+ test(kind+' extracts complete Windows tree',async()=>{
+  const b=Buffer.alloc(128);b.writeUInt16LE(0x5a4d);b.writeUInt32LE(64,60);b.writeUInt32LE(0x4550,64);b.writeUInt16LE(0x8664,68);b.writeUInt16LE(2,84);b.writeUInt16LE(0x20b,88);
+  const entries=[['Game/Game.exe',b],['Game/UnityPlayer.dll',b],['Game/Game_Data/level0',Buffer.from('data')],['Game/Data/empty.txt',Buffer.alloc(0)],['Game/GameAssembly.dll',b]];
+  const files=await unpackArchive(new Blob([make(entries)]),{mode:'windows'});assert.equal(files.length,5);
+  const {prepareWindows}=await import('../windows/package.mjs');const g=await prepareWindows(files);assert.equal(g.entry,'Game.exe');assert.equal(g.files['Data/empty.txt'].size,0);
+ });
+}

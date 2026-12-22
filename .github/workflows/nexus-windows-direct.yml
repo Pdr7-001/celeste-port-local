@@ -1,0 +1,22 @@
+name: NEXUS Windows direct verification
+on:
+  push:
+    branches: [experiments/nexus-windows-direct]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test nexus/windows/package.test.mjs nexus/miside/archive.test.mjs nexus/miside/build.test.mjs nexus/unity/serialized.test.mjs
+      - name: Fetch verified upstream release for assembly test
+        run: |
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/windemo.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
+          python3 nexus/windows/prepare-runtime.py "$RUNNER_TEMP/windemo.tar" "$RUNNER_TEMP/nexus-runtime"
+          node --check "$RUNNER_TEMP/nexus-runtime/site/windemo.mjs"

@@ -1,0 +1,13 @@
+# NEXUS Windows Direct — experimental
+
+Independent local-file launcher for Unity Windows installations. Folder/ZIP/RAR -> validated PE -> virtual guest disk -> Wine process with the game executable as its first argument. No remote PC, account, CMD or network proxy. Game files are never sent to the server. Current guest filesystem is volatile.
+
+## Runtime assembly (maintainer only)
+
+Pinned upstream: [HeyPuter/wine-demo site-2026-11-23](https://github.com/HeyPuter/wine-demo/releases/tag/site-2026-11-23), 918108160 bytes, SHA-256 checked by prepare-runtime.py. The upstream [gex](https://github.com/HeyPuter/gex) runtime is AGPL-3.0-only; Wine and other components have their own licenses. Retain credits, notices and corresponding source obligations before redistribution. Do not commit the upstream application bundle or game files.
+
+Download the release tar from the above release and run the maintainer script with the tar and the new output directory nexus/windows/runtime. The tool verifies the release, extracts regular files, checks the loader anchors and inserts local guest files before boot. Serve the resulting directory with COOP/COEP headers or the scoped service worker. No shell interaction is required from players.
+
+## Verification
+
+The integration tests verify package resolution and process arguments; they are not gameplay tests. MiSide's tested Unity IL2CPP demo crashed in the upstream gex demo during engine initialization, even with reduced job-worker count. The release package could not be downloaded in this restricted local environment. The actual runtime integration and gameplay remain unverified. Do not merge the branch into production until a real game session is verified.
