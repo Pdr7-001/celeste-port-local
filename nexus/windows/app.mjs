@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame} from './adapter.mjs?v=8';
+import {startGame,profilesFor} from './adapter.mjs?v=9';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -10,7 +10,7 @@ const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
 
 // Windows charges the entire shared Wasm growth against the system commit limit.
 const windowsHost=/^Win/i.test(navigator.platform);
-let memoryProfiles;
+let memoryProfiles,releaseSession;
 let profile=0;
 const MAX_LOG_LINES=250;
 let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
@@ -230,6 +230,7 @@ function finish(s){
  ++runId;
  clearTimers();
  try{handle?.kill();}finally{
+  releaseSession?.();releaseSession=null;
   handle=null;
   $('canvas').replaceChildren();
   setOverlay({visible:false});
@@ -273,7 +274,7 @@ async function play(retry=false){
  if(busy||!game)return;
  if(!retry){
   profile=0;
-  memoryProfiles=windowsHost&&!$('extended').checked?[8,7]:[15,12,10,8];
+  memoryProfiles=profilesFor(windowsHost,$('extended').checked);
  }
  const id=++runId;
  busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
@@ -296,7 +297,7 @@ async function play(retry=false){
    busy=true;enable(false);
    profile++;
    const token=runId;
-   setTimeout(()=>{if(token===runId){busy=false;play(true);}},1200);
+   setTimeout(()=>{if(token===runId){busy=false;startExclusive(true);}},1200);
   }else $('log-panel').open=true;
  }
  $('stage').hidden=false;
@@ -376,7 +377,20 @@ async function play(retry=false){
   }
  }
 }
-$('start').onclick=()=>play();
+async function startExclusive(retry=false){
+ if(busy||!game)return;
+ if(!navigator.locks)return play(retry);
+ try{
+  await navigator.locks.request('nexus-windows-runtime',{ifAvailable:true},lock=>{
+   if(!lock){if(!busy)say('O jogo já está aberto em outra aba. Encerre essa sessão antes de jogar aqui.');return;}
+   if(busy||!game)return;
+   // Removing the iframe can leave its exited promise pending.
+   const stopped=new Promise(resolve=>{releaseSession=resolve;});
+   return Promise.race([play(retry),stopped]);
+  });
+ }catch(e){if(!busy)say(e.message);}
+}
+$('start').onclick=()=>startExclusive();
 
 $('forget').onclick=async()=>{
  if(busy)return;busy=true;enable(false);

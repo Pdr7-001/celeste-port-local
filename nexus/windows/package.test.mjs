@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectWindowsEntries,prepareWindows,peMachine} from './package.mjs';
-import {launchOptions,startGame} from './adapter.mjs';
+import {launchOptions,startGame,profilesFor} from './adapter.mjs';
 const names=['Outer/Foo.exe','Outer/UnityPlayer.dll','Outer/Foo_Data/level0','Outer/GameAssembly.dll','Outer/Data/empty','Outer/UnityCrashHandler64.exe'];
 const list=names.map(name=>({name,size:10}));
 function pe(machine=0x8664){const buf=new ArrayBuffer(128),d=new DataView(buf);d.setUint16(0,0x5a4d,true);d.setUint32(60,64,true);d.setUint32(64,0x4550,true);d.setUint16(68,machine,true);d.setUint16(84,2,true);d.setUint16(88,machine===0x8664?0x20b:0x10b,true);return new Blob([buf]);}
@@ -41,7 +41,7 @@ for(const memoryGiB of [7,8,10,12,15]){
  });
 }
 
-for(const [quality,memoryGiB,w,h] of [['fast',8,640,360],['auto',8,768,432],['auto',15,960,540],['sharp',8,960,540],['unknown',8,768,432]]){
+for(const [quality,memoryGiB,w,h] of [['auto',7,640,360],['fast',8,640,360],['auto',8,768,432],['auto',15,960,540],['sharp',8,960,540],['unknown',8,768,432]]){
  test('fixed desktop and Unity output '+quality+' '+memoryGiB,()=>{
   const {args,size}=launchOptions({entry:'Foo.exe',files:{}},{},{quality,memoryGiB});
   assert.deepEqual(size,{w,h});
@@ -49,3 +49,7 @@ for(const [quality,memoryGiB,w,h] of [['fast',8,640,360],['auto',8,768,432],['au
   assert.equal(args[args.indexOf('-screen-height')+1],String(h));
  });
 }
+
+test('Windows starts with a smaller address range',()=>assert.equal(profilesFor(true,false)[0],7));
+test('extended memory requires opt-in on Windows',()=>assert.equal(profilesFor(true,true)[0],15));
+test('non-Windows profile stays unchanged',()=>assert.deepEqual(profilesFor(false,false),[15,12,10,8]));

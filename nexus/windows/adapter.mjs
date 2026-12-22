@@ -1,5 +1,10 @@
+export function profilesFor(windows,extended){
+ if(!windows)return [15,12,10,8];
+ if(extended)return [15,12,10,8,7];
+ return [7];
+}
 export function launchOptions(game,container,events={}){
- const w=events.quality==='fast'?640:events.quality==='sharp'?960:events.memoryGiB<=8?768:960;
+ const w=events.quality==='fast'?640:events.quality==='sharp'?960:events.memoryGiB<=7?640:events.memoryGiB<=8?768:960;
  const h=w*9/16;
  return {
   container,size:{w,h},scale:1,filesystem:'memory',background:'#000000',
