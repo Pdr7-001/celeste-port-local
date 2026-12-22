@@ -59,7 +59,7 @@ try{
     const d=await handle.describe({pixels:false});console.log('window state',JSON.stringify({frames:d.frames,list:d.list}));if(d.frames)active++;
    }
    return {active,crash,state:handle.state.phase};
-  }finally{handle.kill()}
+  }finally{if(demo){try{const prefix=handle.launch.env.find(e=>e.startsWith('WINEPREFIX=')).slice(11);const log=await handle.filesystem.readFile(prefix+'/drive_c/Nexus/game/nexus-player.log',{encoding:'utf-8'});console.log('Unity player log:',String(log).slice(-16000));}catch(e){console.log('Unity player log unavailable:',e.message)}}handle.kill()}
  },demo);
  if(demo){console.log('Demo result',JSON.stringify(code));assert.equal(code.crash,null);assert.ok(code.active>=10,'Demo did not sustain window frames');}else{assert.equal(code,37);console.log('Direct PE launch with guest file and working directory passed');}
 }finally{await browser?.close();server.close();}
