@@ -9,11 +9,13 @@ SHA256 = '2fed63e255240331a2fe1506bb2b05a3e6a658d0d8da1e83989d3a188462595e'
 HOOK = "  // The desktop: one canvas, the scene compositor's."
 SPAWN = "const proc = sys.spawn(argv, { env, cwd: nt.cwd ?? '/' });"
 SYSTEM = "const sys = new System({ arch: 'x86', debug: { ...(opts.debug ?? {}) } });"
+FETCH_EMIT = "if (p.phase === 'ready') emit();"
 
 def patch(source):
-    if source.count(HOOK) != 1 or source.count(SPAWN) != 1 or source.count(SYSTEM) != 1:
+    if source.count(HOOK) != 1 or source.count(SPAWN) != 1 or source.count(SYSTEM) != 1 or source.count(FETCH_EMIT) != 1:
         raise ValueError('Pinned loader does not match integration anchors')
     source = source.replace(SYSTEM, "const sys = new System({ arch: 'x86', mem64: !!opts.nexusFiles, debug: { ...(opts.debug ?? {}) } });")
+    source = source.replace(FETCH_EMIT, "if (p.phase === 'boot' || p.phase === 'ready') emit();")
     source = source.replace(HOOK, r"""  let nexusCwd;
   if (opts.nexusFiles) {
     const prefix = envObject(nt.env).WINEPREFIX;

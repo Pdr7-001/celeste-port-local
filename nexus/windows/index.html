@@ -1,1 +1,51 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS • Windows</title><link rel="stylesheet" href="../app.css"><link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script></head><body><main><a href="../" target="_top">‹ Biblioteca NEXUS</a><h1>Jogos Windows</h1><p>Importe uma pasta, ZIP ou RAR da instalação original. O jogo fica guardado neste navegador.</p><section id="setup"><div class="actions"><label>Selecionar pasta<input type="file" id="folder" webkitdirectory multiple hidden disabled></label><label>Importar ZIP / RAR<input type="file" id="archive" accept=".zip,.rar" hidden disabled></label><button id="start" disabled>Jogar</button><button id="forget" disabled>Remover instalação local</button></div><p id="status" role="status">Verificando runtime...</p><small>Runtime experimental: a demo de MiSide iniciou e apresentou quadros por 90 segundos no teste automatizado. Jogabilidade completa e saves ainda não validados. Requer Chromium com WebGPU e memória suficiente.</small></section><section id="stage" hidden><div class="actions"><button id="stop">Encerrar</button><button id="full">Tela cheia</button></div><div id="canvas"></div></section><p><a href="runtime/credits.html" target="_blank" rel="noopener">Créditos e licenças do runtime</a> · <a href="https://github.com/HeyPuter/gex" target="_blank" rel="noopener">gex</a> · <a href="https://github.com/HeyPuter/wine-demo/releases/tag/site-2026-11-23" target="_blank" rel="noopener">release e fontes</a></p></main></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS • Windows</title>
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<main>
+<a href="../" target="_top">‹ Biblioteca NEXUS</a>
+<h1>Jogos Windows</h1>
+<p>Importe uma pasta, ZIP ou RAR da instalação original. O jogo fica guardado neste navegador.</p>
+<section id="setup">
+<div class="actions">
+<label>Selecionar pasta<input type="file" id="folder" webkitdirectory multiple hidden disabled></label>
+<label>Importar ZIP / RAR<input type="file" id="archive" accept=".zip,.rar" hidden disabled></label>
+<button id="start" disabled>Jogar</button>
+<button id="forget" disabled>Remover instalação local</button>
+</div>
+<label class="toggle"><input type="checkbox" id="prefetch" disabled> Pré-carregar arquivos do runtime em paralelo (melhora o tempo de boot em conexões rápidas)</label>
+<p id="status" role="status">Verificando runtime...</p>
+<small>Runtime experimental: a demo de MiSide iniciou e apresentou quadros por 90 segundos no teste automatizado. Jogabilidade completa e saves ainda não validados. Requer Chromium 133+ com WebGPU, memory64 e memória suficiente.</small>
+</section>
+<section id="stage" hidden>
+<div class="actions stage-actions">
+<button id="stop">Encerrar</button>
+<button id="full">Tela cheia</button>
+<span id="overlay-time" class="timer" aria-live="off">00:00</span>
+</div>
+<div id="stage-frame" class="stage-frame">
+<div id="canvas"></div>
+<div id="stage-overlay" class="stage-overlay" hidden>
+<div class="spinner" aria-hidden="true"></div>
+<strong id="overlay-title">Inicializando runtime</strong>
+<p id="overlay-detail">Aguarde enquanto os arquivos do sistema são carregados.</p>
+<div id="overlay-bar" class="progress-bar indeterminate"><span id="overlay-fill"></span></div>
+</div>
+</div>
+</section>
+<details id="log-panel" class="log-panel">
+<summary>Log do runtime (<span id="log-count">0</span> linhas)</summary>
+<div class="log-actions"><button type="button" id="copy-log">Copiar log</button></div>
+<pre id="log-output"></pre>
+</details>
+<p class="credits"><a href="runtime/credits.html" target="_blank" rel="noopener">Créditos e licenças do runtime</a> · <a href="https://github.com/HeyPuter/gex" target="_blank" rel="noopener">gex</a> · <a href="https://github.com/HeyPuter/wine-demo/releases/tag/site-2026-11-23" target="_blank" rel="noopener">release e fontes</a></p>
+</main>
+</body>
+</html>
