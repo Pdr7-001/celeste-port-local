@@ -59,10 +59,10 @@ try{
  }
   console.log('TIME',i*5,await status(),counts);
   if(await p.locator('#start').isEnabled())break;
-  if([20,29,46].includes(i)){
+  if([12,23,46].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i>=29&&pic.length&&/Em execução/.test(await status()))break;
+   if(i>=23&&pic.length&&/Em execução/.test(await status()))break;
   }
  }
  assert.match(await status(),/Em execução/);
@@ -73,7 +73,11 @@ try{
  });
  console.log('DISK',await diskSize());
  assert.notEqual(await diskSize(),0);
+ console.log('LOCKS',JSON.stringify(await p.evaluate(async()=>await navigator.locks.query())));
  await p.locator('#stop').click();
+ await p.waitForFunction(()=>document.querySelector('#stage').hidden,null,{timeout:12000});
+ for(let i=0;i<40&&await diskSize()!==0;i++)await p.waitForTimeout(150);
+ console.log('AFTER',await status(),await diskSize());
  await p.waitForFunction(async()=>!(await navigator.locks.query()).held.some(l=>l.name==='nexus-windows-runtime'),null,{timeout:10000});
  assert.equal(await diskSize(),0); console.log('RELEASE verified');
 }finally{console.log(await status(),(await p.locator('#log-output').textContent()).slice(-1500));await browser.close()}
