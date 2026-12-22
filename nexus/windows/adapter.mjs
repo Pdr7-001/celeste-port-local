@@ -29,7 +29,7 @@ export async function clearScratch(root){
   await dir.removeEntry('blocks');return;
  }catch(e){
   if(e.name==='NotFoundError')return;
-  if(e.name!=='NoModificationAllowedError'||attempt>=20)throw e;
+  if(!['NoModificationAllowedError','InvalidStateError','UnknownError'].includes(e.name)||attempt>=60)throw e;
   await new Promise(resolve=>setTimeout(resolve,50));
  }
 }

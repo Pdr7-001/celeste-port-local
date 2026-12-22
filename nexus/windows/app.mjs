@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=10';
+import {startGame,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=11';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -226,10 +226,25 @@ for(const id of ['folder','archive']){
  $(id).onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)load(files,id==='archive');};
 }
 
+let closing=null;
 function finish(s){
+ if(closing)return closing;
+ closing=shutdownSession(s).finally(()=>{closing=null;});
+ return closing;
+}
+async function shutdownSession(s){
  ++runId;
  clearTimers();
- try{handle?.kill();}finally{
+ $('stop').disabled=true;
+ say('Encerrando sessão...');
+ let timeout;
+ try{
+  if(handle?.system?.shutdown){
+   await Promise.race([handle.system.shutdown(),new Promise(resolve=>{timeout=setTimeout(resolve,3500);})]);
+  }else handle?.kill();
+ }catch(e){console.warn('Encerramento do runtime',e.message);}
+ finally{
+  clearTimeout(timeout);
   releaseSession?.();releaseSession=null;
   handle=null;
   $('canvas').replaceChildren();
@@ -290,10 +305,10 @@ async function play(retry=false,disk=null){
   finish(message);
   $('log-panel').open=true;
  }
- function recover(){
+ async function recover(){
   if(id!==runId||!memoryFailed||!handle)return;
   const again=profile+1<memoryProfiles.length;
-  finish(again?'Reduzindo a reserva de memória...':'O navegador recusou a reserva de '+memoryGiB+' GiB. Encerre outros aplicativos e tente novamente.');
+  await finish(again?'Reduzindo a reserva de memória...':'O navegador recusou a reserva de '+memoryGiB+' GiB. Encerre outros aplicativos e tente novamente.');
   if(again){
    busy=true;enable(false);
    profile++;
@@ -400,6 +415,7 @@ async function startExclusive(retry=false){
    const stopped=new Promise(resolve=>{releaseSession=resolve;});
    try{await Promise.race([play(retry,disk),stopped]);}
    finally{
+    if(closing)await closing;
     if(disk)await clearScratch(disk.root).catch(e=>console.warn('Limpeza adiada',e.message));
    }
   });
