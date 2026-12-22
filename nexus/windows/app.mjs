@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame} from './adapter.mjs?v=6';
+import {startGame} from './adapter.mjs?v=7';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -104,9 +104,9 @@ function describeProgress(p){
    return {status:detail,title:'Inicializando runtime',detail,progress:(p.rest.done||0)/p.rest.total};
   }
   return {
-   status:'Inicializando Wine x64 e carregando jogo (a primeira abertura pode levar 30–90s)...',
+   status:'Inicializando Wine x64 e carregando jogo (a primeira abertura pode levar alguns minutos)...',
    title:'Inicializando Wine x64',
-   detail:'Carregando bibliotecas do sistema e arquivos do jogo. A primeira abertura pode levar 30–90 segundos.',
+   detail:'Carregando bibliotecas do sistema e arquivos do jogo. A primeira abertura pode levar alguns minutos.',
    progress:null
   };
  }

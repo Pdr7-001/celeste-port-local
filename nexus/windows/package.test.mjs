@@ -32,3 +32,11 @@ test('architecture mismatch',async()=>assert.rejects(()=>prepareWindows(names.ma
 test('direct launch, not cmd or explorer',()=>{const o=launchOptions({entry:'Foo.exe',files:{}},{});assert.equal(o.args[0],'C:\\Nexus\\game\\Foo.exe');assert.equal(o.wisp,undefined);assert.equal(o.filesystem,'memory');});
 test('call runtime exactly once and return handle',async()=>{let n=0;const result=await startGame(o=>{n++;return o.nexusEntry},{entry:'Foo.exe',files:{}},{});assert.equal(n,1);assert.equal(result,'Foo.exe');});
 test('no fake runtime',async()=>assert.rejects(()=>startGame(null,{},{})));
+
+for(const memoryGiB of [7,8,10,12,15]){
+ test('Unity allocator at '+memoryGiB+' GiB',()=>{
+  const o=launchOptions({entry:'Foo.exe',files:{}},{},{memoryGiB});
+  assert.equal(o.args.includes('-systemallocator'),memoryGiB<=8);
+  assert.equal(Number(o.env.find(e=>e.startsWith('GEX_W64_TOP=')).split('=')[1]),memoryGiB*2**30);
+ });
+}
