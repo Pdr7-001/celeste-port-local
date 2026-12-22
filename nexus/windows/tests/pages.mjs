@@ -12,8 +12,10 @@ try{
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
- assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=3');
+ assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=4');
  await p.locator('#start').click({timeout:90000});
+ await p.locator('#stop:enabled').click({timeout:60000});
+ await p.locator('#start').click({timeout:10000});
  for(let i=1;i<=24;i++){
   await p.waitForTimeout(5000);
   if(i===1)console.log('PROFILE',(await p.locator('#log-output').textContent()).slice(0,70));
