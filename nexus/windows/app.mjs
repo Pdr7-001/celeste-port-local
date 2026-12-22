@@ -2,47 +2,301 @@ import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
 import {startGame} from './adapter.mjs';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
+
 const $=id=>document.getElementById(id);
-const say=s=>$('status').textContent=s;
-let game,handle,busy=false,runtime,crash='',runId=0;
-const enable=v=>{for(const id of ['folder','archive'])$(id).disabled=!v;$('start').disabled=!v||!game;$('forget').disabled=!v||!game;};
+const say=s=>{const el=$('status');if(el)el.textContent=s;};
+const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
+
+const MAX_LOG_LINES=250;
+let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
+
+const enable=v=>{
+ for(const id of ['folder','archive','prefetch']){const el=$(id);if(el)el.disabled=!v;}
+ $('start').disabled=!v||!game;
+ $('forget').disabled=!v||!game;
+};
+
+function checkMemory64(){
+ if(typeof WebAssembly!=='object'||typeof WebAssembly.validate!=='function')return 'none';
+ const mem64=new Uint8Array([0,97,115,109,1,0,0,0,5,3,1,4,1]);
+ const mem64Shared=new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,7,1,2]);
+ if(!WebAssembly.validate(mem64))return 'no-mem64';
+ if(!WebAssembly.validate(mem64Shared))return 'no-shared-mem64';
+ return 'ok';
+}
+
+function appendLog(raw){
+ const text=String(raw??'').replace(/\r/g,'').trimEnd();
+ if(!text)return;
+ for(const line of text.split('\n')){
+  if(!line)continue;
+  logLines.push(line.slice(0,400));
+  if(logLines.length>MAX_LOG_LINES)logLines.shift();
+ }
+ const out=$('log-output');
+ if(out){out.textContent=logLines.join('\n');out.scrollTop=out.scrollHeight;}
+ const count=$('log-count');
+ if(count)count.textContent=String(logLines.length);
+}
+
+function detectFatalLogHint(line){
+ const s=String(line||'');
+ if(/out of memory|failed to grow|cannot allocate.*memory/i.test(s))return 'Memória virtual insuficiente no navegador (memory64). Tente fechar outras abas e recarregar.';
+ if(/GEX_W64_TOP|arena.*exhausted/i.test(s))return 'Espaço de endereçamento do Wine esgotado.';
+ if(/WebGPU.*lost|device lost/i.test(s))return 'Dispositivo WebGPU perdido. Recarregue a página ou verifique a aceleração de hardware.';
+ return '';
+}
+
+function setOverlay({visible,title,detail,progress}){
+ const ov=$('stage-overlay');
+ if(!ov)return;
+ ov.hidden=!visible;
+ if(title!==undefined)$('overlay-title').textContent=title;
+ if(detail!==undefined)$('overlay-detail').textContent=detail;
+ const bar=$('overlay-bar'),fill=$('overlay-fill');
+ if(bar&&fill){
+  if(typeof progress==='number'&&Number.isFinite(progress)){
+   const pct=Math.max(0,Math.min(100,Math.round(progress*100)));
+   bar.classList.remove('indeterminate');
+   fill.style.width=pct+'%';
+  }else{
+   bar.classList.add('indeterminate');
+   fill.style.width='35%';
+  }
+ }
+}
+
+function clearTimers(){
+ if(watchTimer){clearInterval(watchTimer);watchTimer=null;}
+ if(resizeObserver){resizeObserver.disconnect();resizeObserver=null;}
+}
+
+function updateElapsed(){
+ const el=$('overlay-time');
+ if(el&&startAt)el.textContent=fmtTime((performance.now()-startAt)/1000);
+}
+
+function describeProgress(p){
+ const phase=p?.phase;
+ if(phase==='download'){
+  const done=p.download?.done||0,total=p.download?.total||0;
+  const fDone=p.download?.filesDone||0,fTotal=p.download?.files||0;
+  const ratio=total>0?done/total:null;
+  const detail=total>0
+   ?`${fmtMiB(done)} / ${fmtMiB(total)}`+(fTotal?` • ${fDone}/${fTotal} pacotes`:'')
+   :`${fmtMiB(done)} baixados`;
+  return {status:'Baixando runtime: '+detail,title:'Baixando runtime',detail,progress:ratio};
+ }
+ if(phase==='boot'){
+  if(p.fetch?.name){
+   const fDone=p.fetch.done||0,fTotal=p.fetch.total||0;
+   const detail=fTotal>0?`Carregando ${p.fetch.name} (${fmtMiB(fDone)} / ${fmtMiB(fTotal)})`:`Carregando ${p.fetch.name}...`;
+   return {status:'Inicializando Wine x64 • '+detail,title:'Inicializando runtime',detail,progress:fTotal>0?fDone/fTotal:null};
+  }
+  if(p.rest&&p.rest.total>0&&!p.rest.complete){
+   const detail=`Pré-carregando runtime: ${fmtMiB(p.rest.done||0)} / ${fmtMiB(p.rest.total)}`;
+   return {status:detail,title:'Inicializando runtime',detail,progress:(p.rest.done||0)/p.rest.total};
+  }
+  return {
+   status:'Inicializando Wine x64 e carregando jogo (a primeira abertura pode levar 30–90s)...',
+   title:'Inicializando Wine x64',
+   detail:'Carregando bibliotecas do sistema e arquivos do jogo. A primeira abertura pode levar 30–90 segundos.',
+   progress:null
+  };
+ }
+ if(phase==='ready'){
+  if(p.fetch?.name){
+   const detail=`Carregando ${p.fetch.name}...`;
+   return {status:'Janela aberta • '+detail,title:'Aguardando primeiro quadro',detail,progress:null};
+  }
+  return {status:'Janela aberta. Aguardando renderização do jogo...',title:'Aguardando primeiro quadro',detail:'O motor Unity/Direct3D está compilando shaders iniciais.',progress:null};
+ }
+ if(phase==='failed'){
+  const msg=String(p.error||'Erro desconhecido no runtime.');
+  return {status:'Falha no runtime: '+msg,title:'Falha ao iniciar',detail:msg,progress:0,failed:true};
+ }
+ if(phase==='exited'){
+  return {status:'Processo encerrado.',title:'Processo encerrado',detail:'',progress:0};
+ }
+ return {status:'Preparando runtime...',title:'Preparando runtime',detail:'Verificando arquivos locais...',progress:null};
+}
+
 async function boot(){
  if(!crossOriginIsolated){
-  if(window.top!==window.self)throw Error('Abra esta página diretamente.');
-  if(!navigator.serviceWorker)throw Error('Navegador sem suporte a isolamento.');
-  if(sessionStorage.getItem('nexus-win-isolation'))throw Error('O isolamento de processos não foi ativado.');
+  if(window.top!==window.self)throw Error('Abra esta página diretamente (fora de iframe) para ativar o isolamento de memória.');
+  if(!navigator.serviceWorker)throw Error('Navegador sem suporte a isolamento (Service Worker indisponível).');
+  if(sessionStorage.getItem('nexus-win-isolation'))throw Error('O isolamento de processos (COOP/COEP) não foi ativado. Recarregue a página ou tente outro navegador.');
   await navigator.serviceWorker.register('./isolate.js');
   await navigator.serviceWorker.ready;
-  sessionStorage.setItem('nexus-win-isolation','1');location.reload();return;
+  sessionStorage.setItem('nexus-win-isolation','1');
+  location.reload();
+  return;
  }
  sessionStorage.removeItem('nexus-win-isolation');
- if(!navigator.gpu||!await navigator.gpu.requestAdapter())throw Error('WebGPU indisponível. Use navegador com aceleração gráfica.');
+
+ const memStatus=checkMemory64();
+ if(memStatus!=='ok'){
+  throw Error(memStatus==='no-mem64'
+   ?'Este navegador não suporta WebAssembly memory64 (necessário para jogos Windows x64). Use Chrome/Edge 133+ atualizado.'
+   :'Este navegador não suporta memória compartilhada memory64 (necessário para threads x64). Use Chrome/Edge 133+ atualizado.');
+ }
+
+ if(!navigator.gpu)throw Error('WebGPU indisponível neste navegador. Use Chrome ou Edge recente com aceleração gráfica ativada.');
+ const adapter=await navigator.gpu.requestAdapter();
+ if(!adapter)throw Error('Nenhum adaptador WebGPU disponível. Verifique se a aceleração de hardware está ativa no navegador.');
+
  const url=new URL('runtime/site/windemo.mjs',location.href);
  const check=await fetch(new URL('runtime/nexus-runtime.json',location.href),{cache:'no-cache'});
  if(!check.ok||!(await check.json()).nexusDirect)throw Error('Pacote gex ainda não montado.');
  runtime=(await import(url.href)).start;
- try{const cached=await restoreGame();if(cached)game=await prepareWindows(cached);}catch(e){console.warn('Biblioteca local indisponível:',e.message);}
- enable(true);say(game?game.entry+' • instalação local recuperada.':'Selecione a pasta, ZIP ou RAR do jogo.');
+ try{
+  const cached=await restoreGame();
+  if(cached)game=await prepareWindows(cached);
+ }catch(e){
+  console.warn('Biblioteca local indisponível:',e.message);
+ }
+ enable(true);
+ say(game?game.entry+' • instalação local recuperada. Clique em Jogar.':'Selecione a pasta, ZIP ou RAR do jogo.');
 }
+
 async function load(files,archive){
  if(busy)return;busy=true;game=null;enable(false);
  try{
   const list=archive?await unpackArchive(files[0],{mode:'windows',status:say,progress:(n,t)=>say('Extraindo '+n+' / '+t)}):files;
-  game=await prepareWindows(list);let saved=false;try{await saveGame(game);saved=true;}catch(e){console.warn('Não foi possível guardar localmente:',e.message);}say(game.entry+' • '+game.count+' arquivos • '+Math.round(game.size/1048576)+' MiB. '+(saved?'Guardado neste navegador.':'Pronto nesta sessão.'));
- }catch(e){say(e.message)}finally{busy=false;enable(true)}
+  game=await prepareWindows(list);
+  let saved=false;
+  try{await saveGame(game);saved=true;}catch(e){console.warn('Não foi possível guardar localmente:',e.message);}
+  say(game.entry+' • '+game.count+' arquivos • '+Math.round(game.size/1048576)+' MiB. '+(saved?'Guardado neste navegador.':'Pronto nesta sessão.'));
+ }catch(e){
+  say(e.message);
+ }finally{
+  busy=false;enable(true);
+ }
 }
-for(const id of ['folder','archive'])$(id).onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)load(files,id==='archive')};
-function finish(s){++runId;try{handle?.kill()}finally{handle=null;$('canvas').replaceChildren();$('stage').hidden=true;busy=false;enable(true);say(s)}}
+
+for(const id of ['folder','archive']){
+ $(id).onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)load(files,id==='archive');};
+}
+
+function finish(s){
+ ++runId;
+ clearTimers();
+ try{handle?.kill();}finally{
+  handle=null;
+  $('canvas').replaceChildren();
+  setOverlay({visible:false});
+  $('stage').hidden=true;
+  busy=false;
+  enable(true);
+  say(s);
+ }
+}
+
+function startWatch(id){
+ clearTimers();
+ if(typeof ResizeObserver==='function'){
+  resizeObserver=new ResizeObserver(()=>handle?.resize());
+  resizeObserver.observe($('canvas'));
+ }
+ watchTimer=setInterval(async()=>{
+  if(id!==runId)return;
+  updateElapsed();
+  if(!handle)return;
+  try{
+   const d=await handle.describe({pixels:false});
+   const frames=Number(d?.frames||0);
+   const list=Array.isArray(d?.list)?d.list:[];
+   if(frames>0&&list.length>0){
+    setOverlay({visible:false});
+    if(!crash&&frames!==lastFrames){
+     lastFrames=frames;
+     const win=list.find(w=>String(w).includes('"')&&!String(w).endsWith('""'))||list[0];
+     const match=/"([^"]+)"/.exec(String(win));
+     const label=match?match[1]:game?.entry||'Jogo';
+     say(`Em execução • ${label} • ${frames} quadros • ${fmtTime((performance.now()-startAt)/1000)}`);
+    }
+   }
+  }catch{
+   // ignore transient describe errors while runtime boots
+  }
+ },750);
+}
+
 $('start').onclick=async()=>{
- if(busy||!game)return;const id=++runId;busy=true;enable(false);crash='';$('stage').hidden=false;$('stop').disabled=true;
+ if(busy||!game)return;
+ const id=++runId;
+ busy=true;enable(false);crash='';lastFrames=0;logLines=[];startAt=performance.now();
+ $('log-output').textContent='';$('log-count').textContent='0';
+ $('stage').hidden=false;
+ $('stop').disabled=true;
+ setOverlay({visible:true,title:'Preparando runtime',detail:'Conectando ao pacote gex e montando arquivos locais...',progress:null});
+ updateElapsed();
+ $('stage').scrollIntoView({behavior:'smooth',block:'nearest'});
+ startWatch(id);
  try{
-  handle=await startGame(runtime,game,$('canvas'),{progress:p=>{if(id===runId&&!crash)say(p.phase==='download'?'Carregando runtime: '+Math.round((p.download?.done||0)/1048576)+' MiB':p.phase==='ready'?'Janela aberta. Aguardando jogo.':'Inicializando runtime...')},crash:c=>{if(id!==runId)return;crash='Falha no processo: '+(c.reason||c.name||'desconhecida');say(crash)}});
+  handle=await startGame(runtime,game,$('canvas'),{
+   restAhead:Boolean($('prefetch')?.checked),
+   progress:p=>{
+    if(id!==runId||crash)return;
+    const info=describeProgress(p);
+    if(info.failed){
+     crash=info.status;
+     $('log-panel').open=true;
+     appendLog('[ERRO] '+info.detail);
+     say(crash);
+     setOverlay({visible:true,title:info.title,detail:info.detail,progress:0});
+     return;
+    }
+    if(lastFrames===0){
+     say(info.status);
+     setOverlay({visible:true,title:info.title,detail:info.detail,progress:info.progress});
+    }
+   },
+   log:msg=>{
+    if(id!==runId)return;
+    appendLog(msg);
+    const hint=detectFatalLogHint(msg);
+    if(hint&&!crash){
+     say(hint);
+     if(lastFrames===0)setOverlay({visible:true,title:'Aviso do runtime',detail:hint,progress:null});
+    }
+   },
+   notice:n=>{
+    if(id!==runId)return;
+    appendLog('[AVISO] '+(n.text||n.name||''));
+   },
+   crash:c=>{
+    if(id!==runId)return;
+    crash='Falha no processo: '+(c.reason||c.name||'desconhecida');
+    $('log-panel').open=true;
+    appendLog('[CRASH] '+JSON.stringify(c));
+    say(crash);
+    setOverlay({visible:true,title:'Processo interrompido',detail:crash,progress:0});
+   }
+  });
+  if(id!==runId){handle?.kill();return;}
   $('stop').disabled=false;
-  const code=await handle.exited;if(id===runId)finish(crash||'Processo encerrado ('+code+').');
- }catch(e){if(id===runId)finish(crash||e.message)}
+  const code=await handle.exited;
+  if(id===runId)finish(crash||'Processo encerrado ('+code+').');
+ }catch(e){
+  if(id===runId){
+   appendLog('[EXCEÇÃO] '+(e?.stack||e?.message||String(e)));
+   $('log-panel').open=true;
+   finish(crash||e.message||'Falha ao iniciar o jogo.');
+  }
+ }
 };
-$('forget').onclick=async()=>{if(busy)return;busy=true;enable(false);try{await clearGame();game=null;say('Instalação local removida.');}catch(e){say(e.message)}finally{busy=false;enable(true)}};
+
+$('forget').onclick=async()=>{
+ if(busy)return;busy=true;enable(false);
+ try{await clearGame();game=null;say('Instalação local removida.');}catch(e){say(e.message);}finally{busy=false;enable(true);}
+};
 $('stop').onclick=()=>finish('Execução encerrada.');
-$('full').onclick=()=> $('canvas').requestFullscreen().catch(e=>say(e.message));
+$('full').onclick=()=>($('stage-frame')||$('canvas')).requestFullscreen().catch(e=>say(e.message));
+$('copy-log').onclick=async()=>{
+ try{await navigator.clipboard.writeText(logLines.join('\n')||'Sem logs ainda.');say('Log copiado para a área de transferência.');}
+ catch{say('Não foi possível copiar o log automaticamente.');}
+};
 window.addEventListener('resize',()=>handle?.resize());
-boot().catch(e=>say(e.message));
+boot().catch(e=>{say(e.message);appendLog('[BOOT] '+(e?.stack||e?.message||String(e)));const lp=$('log-panel');if(lp)lp.open=true;});

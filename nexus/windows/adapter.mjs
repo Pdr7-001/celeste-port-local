@@ -4,8 +4,8 @@ export function launchOptions(game,container,events={}){
   // The package is injected into the guest before startup, never into a network request.
   nexusFiles:game.files,nexusEntry:game.entry,
   args:['C:\\Nexus\\game\\'+game.entry,'-job-worker-count','1','-force-gfx-direct','-force-d3d11-singlethreaded','-force-feature-level-10-1','-disable-gpu-skinning','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile','C:\\Nexus\\game\\nexus-player.log'],
-  env:['WINEGEX_NO_DESKTOP=winewayland.drv','GEX_W64_TOP=0x3c0000000'],debug:{cpus:'2'},restAhead:false,
-  onProgress:events.progress,onCrash:events.crash,onLog:events.log
+  env:['WINEGEX_NO_DESKTOP=winewayland.drv','GEX_W64_TOP=0x3c0000000'],debug:{cpus:'2'},restAhead:Boolean(events.restAhead),
+  onProgress:events.progress,onCrash:events.crash,onNotice:events.notice,onLog:events.log
  };
 }
 export async function startGame(start,game,container,events){
