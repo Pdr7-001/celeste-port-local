@@ -31,3 +31,10 @@ jobs:
           timeout 240 node nexus/windows/tests/smoke.mjs "$PWD" "$RUNNER_TEMP/guest.exe"
           x86_64-w64-mingw32-gcc -Os -static -o "$RUNNER_TEMP/graphics.exe" nexus/windows/tests/graphics.c -ld3d11 -ldxgi -ldxguid
           timeout 240 node nexus/windows/tests/smoke.mjs "$PWD" "$RUNNER_TEMP/graphics.exe"
+
+      - name: Test official MiSide demo (no files committed)
+        if: ${{ always() && !cancelled() }}
+        run: |
+          test -d nexus/windows/runtime
+          timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
+          timeout 240 node nexus/windows/tests/smoke.mjs "$PWD" "$RUNNER_TEMP/MiSide.zip" --demo

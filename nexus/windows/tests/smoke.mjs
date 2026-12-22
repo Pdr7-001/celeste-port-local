@@ -29,15 +29,29 @@ try{
  page.on('console',m=>console.log(m.type(),m.text().slice(0,1000)));
  page.on('pageerror',e=>console.error(e));
  await page.goto('http://127.0.0.1:'+server.address().port+'/smoke.html');
- const code=await page.evaluate(async()=>{
+ const demo=process.argv.includes('--demo');
+ const code=await page.evaluate(async(demo)=>{
   if(!crossOriginIsolated||!await navigator.gpu?.requestAdapter())throw Error('WebGPU / shared memory unavailable');
   const {start}=await import('/nexus/windows/runtime/site/windemo.mjs');
   const {startGame}=await import('/nexus/windows/adapter.mjs');
-  const files={'guest.exe':await (await fetch('/guest.exe')).blob(),'payload.txt':new Blob(['NEXUS-OK'])};
-  const handle=await startGame(start,{entry:'guest.exe',files},document.querySelector('#out'),{
-    progress:p=>console.log('phase',p.phase),log:s=>console.log(s),crash:c=>console.error('guest crash',JSON.stringify(c))
+  const input=await (await fetch('/guest.exe')).blob();
+  let game={entry:'guest.exe',files:{'guest.exe':input,'payload.txt':new Blob(['NEXUS-OK'])}};
+  if(demo){const {unpackArchive}=await import('/nexus/miside/archive.mjs');const {prepareWindows}=await import('/nexus/windows/package.mjs');game=await prepareWindows(await unpackArchive(input,{mode:'windows'}));console.log('Demo files',game.count,game.size);}
+  let crash=null;
+  const handle=await startGame(start,game,document.querySelector('#out'),{
+    progress:p=>console.log('phase',p.phase),log:s=>console.log(s),crash:c=>{crash=c;console.error('guest crash',JSON.stringify(c))}
   });
-  try{return await handle.exited}finally{handle.kill()}
- });
- assert.equal(code,37);console.log('Direct PE launch with guest file and working directory passed');
+  try{
+   if(!demo)return await handle.exited;
+   let active=0;
+   for(let i=0;i<30;i++){
+    const result=await Promise.race([handle.exited.then(code=>({code})),new Promise(r=>setTimeout(()=>r(null),3000))]);
+    if(result)return {exited:result.code,crash};
+    if(crash)return {crash};
+    const d=await handle.describe({pixels:false});console.log('window state',JSON.stringify({frames:d.frames,list:d.list}));if(d.frames)active++;
+   }
+   return {active,crash,state:handle.state.phase};
+  }finally{handle.kill()}
+ },demo);
+ if(demo){console.log('Demo result',JSON.stringify(code));assert.equal(code.crash,null);assert.ok(code.active>=10,'Demo did not sustain window frames');}else{assert.equal(code,37);console.log('Direct PE launch with guest file and working directory passed');}
 }finally{await browser?.close();server.close();}
