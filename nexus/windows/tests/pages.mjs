@@ -12,19 +12,21 @@ try{
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
- assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=4');
+ assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=5');
  await p.locator('#start').click({timeout:90000});
  await p.locator('#stop:enabled').click({timeout:60000});
  await p.locator('#start').click({timeout:10000});
- for(let i=1;i<=24;i++){
+ for(let i=1;i<=30;i++){
   await p.waitForTimeout(5000);
   if(i===1)console.log('PROFILE',(await p.locator('#log-output').textContent()).slice(0,70));
   console.log('TIME',i*5,await status(),counts);
   if(await p.locator('#start').isEnabled())break;
-  if([16,24].includes(i)){
+  if([24,30].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:25,timeout:15000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
   }
  }
  assert.match(await status(),/Em execução/);
+ assert.ok(await p.locator('#stage-overlay').isHidden());
+ assert.equal(p.frames().length,2);
 }finally{console.log(await status(),(await p.locator('#log-output').textContent()).slice(-1500));await browser.close()}
