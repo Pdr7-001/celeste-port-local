@@ -17,12 +17,11 @@ try{
  if(idx<0)throw Error('missing guest cap');
  opts.env[idx]='GEX_W64_TOP=0x'+(gib*2**30).toString(16);
  document.body.dataset.cap=opts.env[idx];
- opts.args.push('-screen-quality','0');
- opts.debug.cpus='1';
+ opts.filesystem={kind:'opfs',name:'nexus-scratch-v10'};
  return fn(opts);
  }});
  },configurable:true});
- },Number(process.env.GIB));
+ },7);
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
@@ -51,10 +50,10 @@ try{
   if(i===1)console.log('PROFILE',(await p.locator('#log-output').textContent()).slice(0,70));
   console.log('TIME',i*5,await status(),Math.round((i%8?0:await p.evaluate(()=>Promise.race([performance.measureUserAgentSpecificMemory().then(r=>r.bytes),new Promise(r=>setTimeout(()=>r(0),2000))])).catch(()=>0))/1048576));
   if(await p.locator('#start').isEnabled())break;
-  if([24,36,46].includes(i)){
+  if([24,32,46].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i>=36&&pic.length&&/Em execução/.test(await status()))break;
+   if(i>=32&&pic.length&&/Em execução/.test(await status()))break;
   }
  }
  assert.match(await status(),/Em execução/);
