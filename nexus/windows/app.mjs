@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame} from './adapter.mjs?v=4';
+import {startGame} from './adapter.mjs?v=5';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -9,7 +9,7 @@ const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec));return String(Math.floor
 const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
 
 // Windows charges the entire shared Wasm growth against the system commit limit.
-const memoryProfiles=/^Win/i.test(navigator.platform)?[10,8]:[15,12,10,8];
+const memoryProfiles=/^Win/i.test(navigator.platform)?[8,7]:[15,12,10,8];
 let profile=0;
 const MAX_LOG_LINES=250;
 let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
@@ -132,7 +132,7 @@ async function launchFrame(options){
  frame.title=game.entry;
  frame.allow='fullscreen; autoplay';
  frame.style.cssText='display:block;width:100%;height:100%;border:0;min-width:0;min-height:0';
- frame.src='./session.html?v=4';
+ frame.src='./session.html?v=5';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};
