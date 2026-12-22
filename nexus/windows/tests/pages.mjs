@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:{width:1024,height:800}});
 const p=await context.newPage();
+p.on('console',m=>{if(m.type()==='warning')console.log('WARN',m.text().slice(0,170))});
 p.on('pageerror',e=>console.error(String(e).slice(0,300)));
 p.on('requestfailed',r=>console.log('FAIL',r.url().split('?')[0],r.failure().errorText));
 let counts={};
@@ -12,13 +13,13 @@ try{
  await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'Win32'}));
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
- for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=10';i++){
+ for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=11';i++){
   await p.waitForTimeout(5000);
-  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v10='+i);
+  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v11='+i);
   await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  }
  await p.locator('#archive').setInputFiles(process.argv[2]);
- assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=10');
+ assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=11');
 
  await p.locator('#quality:enabled').waitFor({timeout:90000});
  assert.equal(await p.locator('#quality').inputValue(),'auto');
@@ -58,10 +59,10 @@ try{
  }
   console.log('TIME',i*5,await status(),counts);
   if(await p.locator('#start').isEnabled())break;
-  if([24,36,46].includes(i)){
+  if([20,29,46].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i>=36&&pic.length&&/Em execução/.test(await status()))break;
+   if(i>=29&&pic.length&&/Em execução/.test(await status()))break;
   }
  }
  assert.match(await status(),/Em execução/);
