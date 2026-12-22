@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=11';
+import {startGame,profilesFor,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=12';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -150,7 +150,7 @@ async function launchFrame(options){
  resizeObserver=new ResizeObserver(([entry])=>fit(entry.contentRect.width,entry.contentRect.height));
  resizeObserver.observe(options.container);
  fit(options.container.clientWidth,options.container.clientHeight);
- frame.src='./session.html?v=10';
+ frame.src='./session.html?v=12';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};
@@ -295,7 +295,7 @@ async function play(retry=false,disk=null){
  busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
  $('log-output').textContent='';$('log-count').textContent='0';
  const memoryGiB=memoryProfiles[profile];
- appendLog(disk?'[NEXUS] Disco temporário local (OPFS).':'[NEXUS] Disco em memória.');
+ appendLog(disk?.reason?'[NEXUS] Disco paginado fora do kernel ('+disk.reason+'), cache de 64 MiB.':disk?'[NEXUS] Disco temporário local (OPFS), cache de 64 MiB.':'[NEXUS] Disco em memória.');
  appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB.');
  let memoryFailed=false,guestFailure=false,lastUpdate=-Infinity,phase='';
  function stopBlockedGuest(){
@@ -399,7 +399,7 @@ async function play(retry=false,disk=null){
 }
 async function startExclusive(retry=false){
  if(busy||!game)return;
- if(!navigator.locks)return play(retry);
+ if(!navigator.locks)return play(retry,windowsHost?pagedSession('Web Locks indisponível'):null);
  try{
   await navigator.locks.request('nexus-windows-runtime',{ifAvailable:true},async lock=>{
    if(!lock){if(!busy)say('O jogo já está aberto em outra aba. Encerre essa sessão antes de jogar aqui.');return;}
@@ -407,8 +407,8 @@ async function startExclusive(retry=false){
    let disk;
    if(windowsHost){
     busy=true;enable(false);
-    try{disk=await sessionDisk(navigator.storage,game.size);}
-    catch(e){console.warn('Disco temporário indisponível',e.message);}
+    try{disk=await sessionDisk(navigator.storage);}
+    catch(e){disk=pagedSession(e.name);}
     finally{busy=false;}
    }
    // Removing the iframe can leave its exited promise pending.
@@ -416,7 +416,7 @@ async function startExclusive(retry=false){
    try{await Promise.race([play(retry,disk),stopped]);}
    finally{
     if(closing)await closing;
-    if(disk)await clearScratch(disk.root).catch(e=>console.warn('Limpeza adiada',e.message));
+    if(disk?.root)await clearScratch(disk.root).catch(e=>console.warn('Limpeza adiada',e.message));
    }
   });
  }catch(e){if(!busy)say(e.message);}

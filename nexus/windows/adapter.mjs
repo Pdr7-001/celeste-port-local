@@ -33,15 +33,25 @@ export async function clearScratch(root){
   await new Promise(resolve=>setTimeout(resolve,50));
  }
 }
-export async function sessionDisk(storage,bytes){
- if(!storage?.getDirectory)return null;
- const root=await storage.getDirectory();
- await clearScratch(root);
- if(storage.estimate){
-  const {quota,usage}=await storage.estimate();
-  if(Number.isFinite(quota-usage)&&quota-usage<bytes+512*1024**2)return null;
- }
- return {root,filesystem:{kind:'opfs',name:scratchName}};
+export function pagedSession(reason){
+ return {filesystem:{kind:'paged'},reason};
+}
+export async function sessionDisk(storage){
+ if(!storage?.getDirectory)return pagedSession('OPFS indisponível');
+ try{
+  const root=await storage.getDirectory();
+  await clearScratch(root);
+  // The game is already mounted from Blobs. Probe an actual write instead of
+  // requiring quota for a second installation plus 512 MiB.
+  const dir=await root.getDirectoryHandle('gex-fs-'+scratchName,{create:true});
+  const probe=await dir.getFileHandle('probe',{create:true});
+  try{
+   const writer=await probe.createWritable();
+   try{await writer.write(new Uint8Array(65536));await writer.close();}
+   catch(e){await writer.abort().catch(()=>{});throw e;}
+  }finally{await dir.removeEntry('probe');}
+  return {root,filesystem:{kind:'opfs',name:scratchName}};
+ }catch(e){return pagedSession(e?.name||'Falha ao abrir OPFS');}
 }
 export function kernelOOM(reason){
  return /global kernel could not allocate|gex kernel failed: out of memory/i.test(String(reason));

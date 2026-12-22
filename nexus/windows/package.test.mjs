@@ -54,15 +54,42 @@ test('Windows starts with a smaller address range',()=>assert.equal(profilesFor(
 test('extended memory requires opt-in on Windows',()=>assert.equal(profilesFor(true,true)[0],15));
 test('non-Windows profile stays unchanged',()=>assert.deepEqual(profilesFor(false,false),[15,12,10,8]));
 
-test('OPFS unavailable',async()=>assert.equal(await sessionDisk({},0),null));
-test('insufficient disk quota',async()=>assert.equal(await sessionDisk({estimate:async()=>({quota:1024,usage:0}),getDirectory:async()=>({getDirectoryHandle:async()=>{throw new DOMException('','NotFoundError')}})},1024),null));
-test('scratch disk clears only its own blocks',async()=>{
+import {pagedDisk} from './paged-disk.mjs';
+test('OPFS unavailable',async()=>assert.equal((await sessionDisk({})).filesystem.kind,'paged'));
+test('OPFS denied',async()=>assert.equal((await sessionDisk({getDirectory:async()=>{throw new DOMException('','SecurityError')}})).reason,'SecurityError'));
+function fixture(calls,fail=false){
+ const writer={write:async bytes=>{calls.push(bytes.length);if(fail)throw new DOMException('','QuotaExceededError')},close:async()=>{},abort:async()=>{}};
+ const dir={removeEntry:async f=>calls.push(f),getFileHandle:async()=>({createWritable:async()=>writer})};
+ return {estimate:async()=>({quota:1024,usage:0}),getDirectory:async()=>({getDirectoryHandle:async n=>{calls.push(n);return dir}})};
+}
+test('small estimate with successful write still uses OPFS',async()=>{
  const calls=[];
- const root={getDirectoryHandle:async n=>{calls.push(n);return {removeEntry:async f=>calls.push(f)}}};
- const disk=await sessionDisk({getDirectory:async()=>root},0);
- assert.deepEqual(calls,['gex-fs-nexus-win-temp-v10','blocks']);
+ const disk=await sessionDisk(fixture(calls));
+ assert.deepEqual(calls,['gex-fs-nexus-win-temp-v10','blocks','gex-fs-nexus-win-temp-v10',65536,'probe']);
  const opts=launchOptions({entry:'Foo.exe',files:{}},{},disk);
  assert.deepEqual(opts.filesystem,{kind:'opfs',name:'nexus-win-temp-v10'});
+});
+test('failed probe cleans up and selects paging',async()=>{
+ const calls=[],disk=await sessionDisk(fixture(calls,true));
+ assert.equal(disk.reason,'QuotaExceededError');
+ assert.equal(calls.at(-1),'probe');
+ assert.equal(disk.filesystem.kind,'paged');
+});
+const createDisk=()=>pagedDisk(class{constructor(sys,opts){assert.equal(opts.cache,64)}},{});
+test('sparse disk cross-page write and truncate',async()=>{
+ const d=createDisk(),src=Uint8Array.of(1,2,3,4);
+ await d.write(65534,src);src.fill(9);
+ assert.deepEqual([...await d.read(65533,9)],[0,1,2,3,4]);
+ await d.truncate(65535);await d.truncate(65538);
+ assert.deepEqual([...await d.read(65534,9)],[1,0,0,0]);
+ assert.equal(await d.size(),65538);
+});
+test('sparse holes and range checks',async()=>{
+ const d=createDisk();await d.truncate(2**32);
+ assert.deepEqual([...await d.read(2**32-3,7)],[0,0,0]);
+ await assert.rejects(d.write(-1,new Uint8Array(3)));
+ await assert.rejects(d.truncate(-1));
+ await assert.rejects(d.read(Number.MAX_SAFE_INTEGER,5));
 });
 test('new disk need not exist',async()=>clearScratch({getDirectoryHandle:async()=>{throw new DOMException('','NotFoundError')}}));
 test('locked disk is never reused',async()=>assert.rejects(()=>clearScratch({getDirectoryHandle:async()=>{throw new DOMException('','NoModificationAllowedError')}})));
