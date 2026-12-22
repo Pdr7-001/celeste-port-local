@@ -8,6 +8,8 @@ let counts={};
 p.on('response',r=>{counts[r.status()]=(counts[r.status()]||0)+1;if(r.status()>=400)console.error(r.status(),r.url().split('?')[0]);});
 const status=()=>p.locator('#status').textContent();
 try{
+ await p.route('**/adapter.mjs*',async route=>{const r=await route.fetch();await route.fulfill({response:r,body:(await r.text()).replace('0x3c0000000','0x200000000')})});
+ await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'Win32'}));
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
@@ -16,8 +18,8 @@ try{
   await p.waitForTimeout(5000);
   console.log('TIME',i*5,await status(),counts);
   if(await p.locator('#start').isEnabled())break;
-  if([8,18,24].includes(i)){
-   const pic=await p.locator('#stage-frame').screenshot({type:'jpeg',quality:25,timeout:5000});
+  if([16,24].includes(i)){
+   const pic=await p.screenshot({type:'jpeg',quality:25,timeout:15000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
   }
  }
