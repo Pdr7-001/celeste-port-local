@@ -26,3 +26,6 @@ A opção experimental gera uma ISO 9660/Joliet de dados usando os arquivos loca
 
 ### Acesso rápido MiSide
 A página prioriza um link para o catálogo de streaming WARPLAY.CLOUD, que anuncia MiSide para proprietários da versão Steam, e o protocolo local `steam://rungameid/2527500`. Não há login, upload ou pagamento intermediado pelo NEXUS. O streaming é externo e não foi testado; o atalho Steam inicia a edição nativa fora do navegador. Os modos experimentais locais continuam disponíveis.
+
+### Execução sem conta
+Removidas as opções de login e streaming do MiSide. O acesso prioritário agora abre o WebWindows, um tradutor x86/x64 para WASM com Wine; o teste de Notepad x64 foi observado funcionando no navegador. A pasta original do jogo pode ser selecionada no runtime e o NEXUS mantém as alternativas WebGL e v64. A compatibilidade específica com MiSide não foi verificada.
