@@ -23,3 +23,6 @@ O adaptador importa ZIP clássico (store/deflate), RAR4/RAR5 de volume único ou
 
 ### MiSide — teste Windows local via v64
 A opção experimental gera uma ISO 9660/Joliet de dados usando os arquivos locais (hierarquia de pastas preservada, até 4 GiB por arquivo e 8 GiB no total). O gestor v64 abre separado, sem exigir um PC remoto, mas necessita de um disco virtual Windows pré-instalado e driver VMware SVGA II. O NEXUS não distribui o sistema, drivers ou jogo; a jogabilidade do MiSide no v64 ainda não foi testada. A ISO de ZIP/RAR contém o arquivo original e exige descompactação no convidado. A build WebGL continua disponível.
+
+### Acesso rápido MiSide
+A página prioriza um link para o catálogo de streaming WARPLAY.CLOUD, que anuncia MiSide para proprietários da versão Steam, e o protocolo local `steam://rungameid/2527500`. Não há login, upload ou pagamento intermediado pelo NEXUS. O streaming é externo e não foi testado; o atalho Steam inicia a edição nativa fora do navegador. Os modos experimentais locais continuam disponíveis.
