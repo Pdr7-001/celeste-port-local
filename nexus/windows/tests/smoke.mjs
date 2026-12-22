@@ -51,15 +51,15 @@ try{
   });
   try{
    if(!demo)return await handle.exited;
-   let active=0;
+   let active=0,previousFrames=0;
    for(let i=0;i<30;i++){
     const result=await Promise.race([handle.exited.then(code=>({code})),new Promise(r=>setTimeout(()=>r(null),3000))]);
     if(result)return {exited:result.code,crash};
     if(crash)return {crash};
-    const d=await handle.describe({pixels:false});console.log('window state',JSON.stringify({frames:d.frames,list:d.list}));if(d.frames)active++;
+    const d=await handle.describe({pixels:false});console.log('window state',JSON.stringify({frames:d.frames,list:d.list}));if(d.list?.length&&d.frames>previousFrames)active++;previousFrames=d.frames;
    }
    return {active,crash,state:handle.state.phase};
   }finally{if(demo){try{const prefix=handle.launch.env.find(e=>e.startsWith('WINEPREFIX=')).slice(11);const log=await handle.filesystem.readFile(prefix+'/drive_c/Nexus/game/nexus-player.log',{encoding:'utf-8'});console.log('Unity player log:',String(log).slice(-16000));}catch(e){console.log('Unity player log unavailable:',e.message)}}handle.kill()}
  },demo);
- if(demo){console.log('Demo result',JSON.stringify(code));assert.equal(code.crash,null);assert.ok(code.active>=10,'Demo did not sustain window frames');}else{assert.equal(code,37);console.log('Direct PE launch with guest file and working directory passed');}
+ if(demo){console.log('Demo result',JSON.stringify(code));assert.equal(code.crash,null);assert.ok(code.active>=10,'Demo did not present changing window frames');}else{assert.equal(code,37);console.log('Direct PE launch with guest file and working directory passed');}
 }finally{await browser?.close();server.close();}
