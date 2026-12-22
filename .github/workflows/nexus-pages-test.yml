@@ -6,6 +6,12 @@ permissions:
   contents: read
 jobs:
   pages-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        gib: [6,6.5,7]
+    env:
+      GIB: ${{ matrix.gib }}
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
