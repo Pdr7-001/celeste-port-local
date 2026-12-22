@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame} from './adapter.mjs?v=5';
+import {startGame} from './adapter.mjs?v=6';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -9,13 +9,14 @@ const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec));return String(Math.floor
 const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
 
 // Windows charges the entire shared Wasm growth against the system commit limit.
-const memoryProfiles=/^Win/i.test(navigator.platform)?[8,7]:[15,12,10,8];
+const windowsHost=/^Win/i.test(navigator.platform);
+let memoryProfiles;
 let profile=0;
 const MAX_LOG_LINES=250;
 let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
 
 const enable=v=>{
- for(const id of ['folder','archive','prefetch']){const el=$(id);if(el)el.disabled=!v;}
+ for(const id of ['folder','archive','prefetch','extended']){const el=$(id);if(el)el.disabled=!v;}
  $('start').disabled=!v||!game;
  $('forget').disabled=!v||!game;
 };
@@ -45,7 +46,7 @@ function appendLog(raw){
 
 function detectFatalLogHint(line){
  const s=String(line||'');
- if(/allocate_virtual_memory out of memory|anon mmap error Out of memory/i.test(s))return 'A Unity pediu mais memória. Aguardando nova tentativa do jogo.';
+ if(/allocate_virtual_memory out of memory|anon mmap error Out of memory/i.test(s))return 'O Wine não conseguiu reservar memória para o jogo. Aguardando até 45 s pelo primeiro quadro.';
  if(/out of memory|failed to grow|cannot allocate.*memory/i.test(s))return 'Memória virtual insuficiente no navegador (memory64). Tente fechar outras abas e recarregar.';
  if(/GEX_W64_TOP|arena.*exhausted/i.test(s))return 'Espaço de endereçamento do Wine esgotado.';
  if(/WebGPU.*lost|device lost/i.test(s))return 'Dispositivo WebGPU perdido. Recarregue a página ou verifique a aceleração de hardware.';
@@ -132,7 +133,7 @@ async function launchFrame(options){
  frame.title=game.entry;
  frame.allow='fullscreen; autoplay';
  frame.style.cssText='display:block;width:100%;height:100%;border:0;min-width:0;min-height:0';
- frame.src='./session.html?v=5';
+ frame.src='./session.html?v=6';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};
@@ -158,6 +159,7 @@ async function boot(){
  }
  sessionStorage.removeItem('nexus-win-isolation');
 
+ $('extended-label').hidden=!windowsHost;
  const memStatus=checkMemory64();
  if(memStatus!=='ok'){
   throw Error(memStatus==='no-mem64'
@@ -249,12 +251,23 @@ function startWatch(id){
 
 async function play(retry=false){
  if(busy||!game)return;
+ if(!retry){
+  profile=0;
+  memoryProfiles=windowsHost&&!$('extended').checked?[8,7]:[15,12,10,8];
+ }
  const id=++runId;
  busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
  $('log-output').textContent='';$('log-count').textContent='0';
  const memoryGiB=memoryProfiles[profile];
  appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB.');
- let memoryFailed=false;
+ let memoryFailed=false,guestFailure=false;
+ function stopBlockedGuest(){
+  if(id!==runId||lastFrames||crash||!handle)return;
+  const message='O Wine não conseguiu reservar memória para o jogo com o limite de '+memoryGiB+' GiB. A sessão foi encerrada antes do primeiro quadro.';
+  appendLog('[NEXUS] '+message);
+  finish(message);
+  $('log-panel').open=true;
+ }
  function recover(){
   if(id!==runId||!memoryFailed||!handle)return;
   const again=profile+1<memoryProfiles.length;
@@ -299,6 +312,10 @@ async function play(retry=false){
      memoryFailed=true;
      queueMicrotask(recover);
      return;
+    }
+    if(!lastFrames&&!guestFailure&&/allocate_virtual_memory out of memory for allocation/i.test(msg)){
+     guestFailure=true;
+     setTimeout(stopBlockedGuest,45000);
     }
     const hint=detectFatalLogHint(msg);
     if(hint&&!crash){

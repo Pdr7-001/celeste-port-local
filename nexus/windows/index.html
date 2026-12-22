@@ -6,7 +6,7 @@
 <title>NEXUS • Windows</title>
 <link rel="stylesheet" href="../app.css">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="app.mjs?v=5"></script>
+<script type="module" src="app.mjs?v=6"></script>
 </head>
 <body>
 <main>
@@ -21,8 +21,9 @@
 <button id="forget" disabled>Remover instalação local</button>
 </div>
 <label class="toggle"><input type="checkbox" id="prefetch" disabled> Pré-carregar arquivos do runtime em paralelo (melhora o tempo de boot em conexões rápidas)</label>
+<div id="extended-label" hidden><label class="toggle"><input type="checkbox" id="extended" disabled> Usar até 15 GiB de memória virtual (pode travar a aba se faltar memória)</label></div>
 <p id="status" role="status">Verificando runtime...</p>
-<small>Runtime experimental: a demo de MiSide iniciou e apresentou quadros por 90 segundos no teste automatizado. Jogabilidade completa e saves ainda não validados. Requer Chromium 133+ com WebGPU, memory64 e memória suficiente.</small>
+<small>Runtime experimental: a demo de MiSide exibiu a abertura em teste automatizado. A versão completa e os saves ainda não foram validados. Requer Chromium 133+ com WebGPU, memory64 e memória suficiente.</small>
 </section>
 <section id="stage" hidden>
 <div class="actions stage-actions">
