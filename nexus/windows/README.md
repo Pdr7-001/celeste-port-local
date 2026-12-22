@@ -19,3 +19,5 @@ The real publisher demo downloaded successfully and reached engine initializatio
 The first memory64 demo run did not produce a game window: the engine log reported a crash after exhausting the separate 4–8 GiB Wine data arena. The workflow's previous frame count incorrectly counted the single blank compositor frame repeatedly. The new check requires a real window with advancing frame count. GEX_W64_TOP is now set experimentally to a 16 GiB virtual address limit, based on the runtime's own diagnostic. This is virtual address space, not a claim that 16 GiB physical RAM is allocated.
 
 The 16 GiB setting failed before Wine startup because the Chromium engine refused growth beyond 16 GiB; the setting left no room for the runtime above that address. The current experiment uses a 12 GiB arena top, leaving headroom below that measured limit.
+
+The 12 GiB configuration reached the real MiSide window and produced 234 compositor frames before the arena was exhausted again. Direct3D 10.1 also reported unsupported post-processing shaders. The next test sets 15 GiB (below observed Chromium limit) and does not claim the game is playable.
