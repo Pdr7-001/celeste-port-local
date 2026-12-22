@@ -20,3 +20,6 @@ O cartão abre `miside/`, um adaptador experimental que identifica builds Unity 
 
 ### MiSide — importação ZIP/RAR
 O adaptador importa ZIP clássico (store/deflate), RAR4/RAR5 de volume único ou pasta. Usa o descompactador UnRAR WASM local existente; seleciona apenas os quatro arquivos da build Unity WebGL, preservando os caminhos e rejeitando instaladores Windows. ZIP até 4 GiB, RAR até 1 GiB; 1,5 GiB por arquivo e 2 GiB de dados selecionados. Nenhum conteúdo é enviado ao servidor. A importação não converte uma instalação Windows em WebGL.
+
+### MiSide — teste Windows local via v64
+A opção experimental gera uma ISO 9660/Joliet de dados usando os arquivos locais (hierarquia de pastas preservada, até 4 GiB por arquivo e 8 GiB no total). O gestor v64 abre separado, sem exigir um PC remoto, mas necessita de um disco virtual Windows pré-instalado e driver VMware SVGA II. O NEXUS não distribui o sistema, drivers ou jogo; a jogabilidade do MiSide no v64 ainda não foi testada. A ISO de ZIP/RAR contém o arquivo original e exige descompactação no convidado. A build WebGL continua disponível.
