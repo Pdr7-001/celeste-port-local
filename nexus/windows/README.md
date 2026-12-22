@@ -21,3 +21,5 @@ The first memory64 demo run did not produce a game window: the engine log report
 The 16 GiB setting failed before Wine startup because the Chromium engine refused growth beyond 16 GiB; the setting left no room for the runtime above that address. The current experiment uses a 12 GiB arena top, leaving headroom below that measured limit.
 
 The 12 GiB configuration reached the real MiSide window and produced 234 compositor frames before the arena was exhausted again. Direct3D 10.1 also reported unsupported post-processing shaders. The next test sets 15 GiB (below observed Chromium limit) and does not claim the game is playable.
+
+The 15 GiB experiment passed the strict 90-second demo render test: the MiSide window produced 2,534 compositor frames and was still running before intentional shutdown. Unity initialized graphics and input. Some post-processing shaders remain unsupported. Menu navigation, actual gameplay, audio and sustained performance have not yet been validated; this is not a production-ready release.

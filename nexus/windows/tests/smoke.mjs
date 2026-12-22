@@ -30,6 +30,7 @@ try{
  page.on('pageerror',e=>console.error(e));
  await page.goto('http://127.0.0.1:'+server.address().port+'/smoke.html');
  const demo=process.argv.includes('--demo');
+ const capture=demo?(async()=>{await new Promise(r=>setTimeout(r,85000));if(page.isClosed())return;const bytes=await page.screenshot({type:'jpeg',quality:30,clip:{x:0,y:0,width:960,height:540}});console.log('NEXUS_SCREENSHOT_JPEG='+bytes.toString('base64'));})().catch(e=>console.log('Screenshot unavailable:',e.message)):Promise.resolve();
  const code=await page.evaluate(async(demo)=>{
   if(!crossOriginIsolated||!await navigator.gpu?.requestAdapter())throw Error('WebGPU / shared memory unavailable');
   const {start}=await import('/nexus/windows/runtime/site/windemo.mjs');
@@ -61,5 +62,5 @@ try{
    return {active,crash,state:handle.state.phase};
   }finally{if(demo){try{const prefix=handle.launch.env.find(e=>e.startsWith('WINEPREFIX=')).slice(11);const log=await handle.filesystem.readFile(prefix+'/drive_c/Nexus/game/nexus-player.log',{encoding:'utf-8'});console.log('Unity player log:',String(log).slice(-16000));}catch(e){console.log('Unity player log unavailable:',e.message)}}handle.kill()}
  },demo);
- if(demo){console.log('Demo result',JSON.stringify(code));assert.equal(code.crash,null);assert.ok(code.active>=10,'Demo did not present changing window frames');}else{assert.equal(code,37);console.log('Direct PE launch with guest file and working directory passed');}
+ if(demo){await capture;console.log('Demo result',JSON.stringify(code));assert.equal(code.crash,null);assert.ok(code.active>=10,'Demo did not present changing window frames');}else{assert.equal(code,37);console.log('Direct PE launch with guest file and working directory passed');}
 }finally{await browser?.close();server.close();}
