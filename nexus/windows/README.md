@@ -1,6 +1,6 @@
 # NEXUS Windows Direct — experimental
 
-Independent local-file launcher for Unity Windows installations. Folder/ZIP/RAR -> validated PE -> virtual guest disk -> Wine process with the game executable as its first argument. No remote PC, account, CMD or network proxy. Game files are never sent to the server. Current guest filesystem is volatile.
+Independent local-file launcher for Unity Windows installations. Folder/ZIP/RAR -> validated PE -> virtual guest disk -> Wine process with the game executable as its first argument. No remote PC, account, CMD or network proxy. Game files are never sent to the server. The imported installation is stored in IndexedDB for future visits; removal is available in the player. Guest mutations and saves are still volatile.
 
 ## Runtime assembly (maintainer only)
 
@@ -12,4 +12,4 @@ Download the release tar from the above release and run the maintainer script wi
 
 The integration tests verify package resolution and process arguments; they are not gameplay tests. MiSide's tested Unity IL2CPP demo crashed in the upstream gex demo during engine initialization, even with reduced job-worker count. The release package could not be downloaded in this restricted local environment. The actual runtime integration and gameplay remain unverified. Do not merge the branch into production until a real game session is verified.
 
-The local import test read the known MiSide demo ZIP: 1,770 files, 624,467,441 bytes, AMD64. 77 unit/archive tests passed. The pinned upstream runtime assembly also passed on GitHub Actions. A guest smoke test checks actual PE launch and access to injected files; it is not a MiSide gameplay test.
+The local import test read the known MiSide demo ZIP: 1,770 files, 624,467,441 bytes, AMD64. 77 unit/archive tests passed. The pinned upstream runtime assembly also passed on GitHub Actions. The actual PE smoke test passed in Chromium. The Direct3D 11 smoke test failed device creation under software WebGPU. The demo is not playable yet.

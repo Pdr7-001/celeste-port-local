@@ -37,6 +37,14 @@ try{
   const input=await (await fetch('/guest.exe')).blob();
   let game={entry:'guest.exe',files:{'guest.exe':input,'payload.txt':new Blob(['NEXUS-OK'])}};
   if(demo){const {unpackArchive}=await import('/nexus/miside/archive.mjs');const {prepareWindows}=await import('/nexus/windows/package.mjs');game=await prepareWindows(await unpackArchive(input,{mode:'windows'}));console.log('Demo files',game.count,game.size);}
+  const {saveGame,restoreGame,clearGame}=await import('/nexus/windows/local-library.mjs');
+  if(!demo){
+   await saveGame(game);
+   const got=await restoreGame();
+   if(got.length!==2||await got.find(f=>f.name==='payload.txt').text()!=='NEXUS-OK')throw Error('Local game library roundtrip failed');
+   await clearGame();if(await restoreGame()!==null)throw Error('Local game library clear failed');
+   console.log('Local game library storage/restore/removal passed');
+  }
   let crash=null;
   const handle=await startGame(start,game,document.querySelector('#out'),{
     progress:p=>console.log('phase',p.phase),log:s=>console.log(s),crash:c=>{crash=c;console.error('guest crash',JSON.stringify(c))}
