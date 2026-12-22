@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame} from './adapter.mjs?v=7';
+import {startGame} from './adapter.mjs?v=8';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -16,7 +16,7 @@ const MAX_LOG_LINES=250;
 let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
 
 const enable=v=>{
- for(const id of ['folder','archive','prefetch','extended']){const el=$(id);if(el)el.disabled=!v;}
+ for(const id of ['folder','archive','prefetch','extended','quality']){const el=$(id);if(el)el.disabled=!v;}
  $('start').disabled=!v||!game;
  $('forget').disabled=!v||!game;
 };
@@ -30,6 +30,17 @@ function checkMemory64(){
  return 'ok';
 }
 
+let logTimer=null;
+function renderLog(){
+ clearTimeout(logTimer);
+ logTimer=null;
+ $('log-count').textContent=String(logLines.length);
+ if(!$('log-panel').open)return;
+ const out=$('log-output');
+ out.textContent=logLines.join('\n');
+ out.scrollTop=out.scrollHeight;
+}
+$('log-panel').addEventListener('toggle',renderLog);
 function appendLog(raw){
  const text=String(raw??'').replace(/\r/g,'').trimEnd();
  if(!text)return;
@@ -38,10 +49,7 @@ function appendLog(raw){
   logLines.push(line.slice(0,400));
   if(logLines.length>MAX_LOG_LINES)logLines.shift();
  }
- const out=$('log-output');
- if(out){out.textContent=logLines.join('\n');out.scrollTop=out.scrollHeight;}
- const count=$('log-count');
- if(count)count.textContent=String(logLines.length);
+ if(logTimer===null)logTimer=setTimeout(renderLog,250);
 }
 
 function detectFatalLogHint(line){
@@ -132,7 +140,16 @@ async function launchFrame(options){
  const frame=document.createElement('iframe');
  frame.title=game.entry;
  frame.allow='fullscreen; autoplay';
- frame.style.cssText='display:block;width:100%;height:100%;border:0;min-width:0;min-height:0';
+ // Resize the displayed iframe only. Keep Unity and the compositor at one resolution.
+ const {w,h}=options.size;
+ frame.width=w;
+ frame.height=h;
+ const fit=(width,height)=>{
+  if(width>0&&height>0)frame.style.setProperty('--fit',String(Math.min(width/w,height/h)));
+ };
+ resizeObserver=new ResizeObserver(([entry])=>fit(entry.contentRect.width,entry.contentRect.height));
+ resizeObserver.observe(options.container);
+ fit(options.container.clientWidth,options.container.clientHeight);
  frame.src='./session.html?v=6';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
@@ -159,6 +176,11 @@ async function boot(){
  }
  sessionStorage.removeItem('nexus-win-isolation');
 
+ try{
+  const saved=localStorage.getItem('nexus-windows-quality');
+  if(['auto','fast','sharp'].includes(saved))$('quality').value=saved;
+ }catch{}
+ $('quality').onchange=()=>{try{localStorage.setItem('nexus-windows-quality',$('quality').value);}catch{}};
  $('extended-label').hidden=!windowsHost;
  const memStatus=checkMemory64();
  if(memStatus!=='ok'){
@@ -220,21 +242,19 @@ function finish(s){
 
 function startWatch(id){
  clearTimers();
- if(typeof ResizeObserver==='function'){
-  resizeObserver=new ResizeObserver(()=>handle?.resize());
-  resizeObserver.observe($('canvas'));
- }
+ let sampling=false;
  watchTimer=setInterval(async()=>{
   if(id!==runId)return;
   updateElapsed();
-  if(!handle)return;
+  if(!handle||sampling||document.hidden)return;
+  sampling=true;
   try{
    const d=await handle.describe({pixels:false});
    if(id!==runId||crash)return;
    const frames=Number(d?.frames||0);
    const list=Array.isArray(d?.list)?d.list:[];
    if(frames>0&&list.length>0){
-    setOverlay({visible:false});
+    if(!lastFrames)setOverlay({visible:false});
     if(!crash&&frames!==lastFrames){
      lastFrames=frames;
      const win=list.find(w=>String(w).includes('"')&&!String(w).endsWith('""'))||list[0];
@@ -245,8 +265,8 @@ function startWatch(id){
    }
   }catch{
    // ignore transient describe errors while runtime boots
-  }
- },750);
+  }finally{sampling=false;}
+ },1000);
 }
 
 async function play(retry=false){
@@ -260,7 +280,7 @@ async function play(retry=false){
  $('log-output').textContent='';$('log-count').textContent='0';
  const memoryGiB=memoryProfiles[profile];
  appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB.');
- let memoryFailed=false,guestFailure=false;
+ let memoryFailed=false,guestFailure=false,lastUpdate=-Infinity,phase='';
  function stopBlockedGuest(){
   if(id!==runId||lastFrames||crash||!handle)return;
   const message='O Wine não conseguiu reservar memória para o jogo com o limite de '+memoryGiB+' GiB. A sessão foi encerrada antes do primeiro quadro.';
@@ -287,10 +307,14 @@ async function play(retry=false){
  startWatch(id);
  try{
   const started=await startGame(runtime,game,$('canvas'),{
-   memoryGiB,
+   memoryGiB,quality:$('quality').value,
    restAhead:Boolean($('prefetch')?.checked),
    progress:p=>{
     if(id!==runId||crash)return;
+    if(lastFrames&&p.phase!=='failed')return;
+    const now=performance.now();
+    if(p.phase===phase&&now-lastUpdate<100&&p.phase!=='failed')return;
+    phase=p.phase;lastUpdate=now;
     const info=describeProgress(p);
     if(info.failed){
      crash=info.status;
@@ -364,5 +388,5 @@ $('copy-log').onclick=async()=>{
  try{await navigator.clipboard.writeText(logLines.join('\n')||'Sem logs ainda.');say('Log copiado para a área de transferência.');}
  catch{say('Não foi possível copiar o log automaticamente.');}
 };
-window.addEventListener('resize',()=>handle?.resize());
+
 boot().catch(e=>{say(e.message);appendLog('[BOOT] '+(e?.stack||e?.message||String(e)));const lp=$('log-panel');if(lp)lp.open=true;});

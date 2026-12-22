@@ -3,6 +3,8 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
  const url = new URL(e.request.url);
  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+ // Let the browser stream same-origin game runtime data and byte ranges directly.
+ if(e.request.destination===''&&url.href.startsWith(self.registration.scope+'runtime/'))return;
  e.respondWith((async () => {
   const res = await fetch(e.request);
   if (res.type === 'opaque' || res.type === 'opaqueredirect') return res;

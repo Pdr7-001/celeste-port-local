@@ -40,3 +40,12 @@ for(const memoryGiB of [7,8,10,12,15]){
   assert.equal(Number(o.env.find(e=>e.startsWith('GEX_W64_TOP=')).split('=')[1]),memoryGiB*2**30);
  });
 }
+
+for(const [quality,memoryGiB,w,h] of [['fast',8,640,360],['auto',8,768,432],['auto',15,960,540],['sharp',8,960,540],['unknown',8,768,432]]){
+ test('fixed desktop and Unity output '+quality+' '+memoryGiB,()=>{
+  const {args,size}=launchOptions({entry:'Foo.exe',files:{}},{},{quality,memoryGiB});
+  assert.deepEqual(size,{w,h});
+  assert.equal(args[args.indexOf('-screen-width')+1],String(w));
+  assert.equal(args[args.indexOf('-screen-height')+1],String(h));
+ });
+}
