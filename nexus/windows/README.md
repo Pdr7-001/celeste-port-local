@@ -11,3 +11,5 @@ Download the release tar from the above release and run the maintainer script wi
 ## Verification
 
 The integration tests verify package resolution and process arguments; they are not gameplay tests. MiSide's tested Unity IL2CPP demo crashed in the upstream gex demo during engine initialization, even with reduced job-worker count. The release package could not be downloaded in this restricted local environment. The actual runtime integration and gameplay remain unverified. Do not merge the branch into production until a real game session is verified.
+
+The local import test read the known MiSide demo ZIP: 1,770 files, 624,467,441 bytes, AMD64. 77 unit/archive tests passed. The pinned upstream runtime assembly also passed on GitHub Actions. A guest smoke test checks actual PE launch and access to injected files; it is not a MiSide gameplay test.
