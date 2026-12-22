@@ -1,7 +1,8 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
-const p=await browser.newPage({viewport:{width:1024,height:800}});
+const context=await browser.newContext({viewport:{width:1024,height:800}});
+const p=await context.newPage();
 p.on('pageerror',e=>console.error(String(e).slice(0,300)));
 p.on('requestfailed',r=>console.log('FAIL',r.url().split('?')[0],r.failure().errorText));
 let counts={};
@@ -57,10 +58,10 @@ try{
  }
   console.log('TIME',i*5,await status(),counts);
   if(await p.locator('#start').isEnabled())break;
-  if([20,32,46].includes(i)){
+  if([20,27,46].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i>=32&&pic.length&&/Em execução/.test(await status()))break;
+   if(i>=27&&pic.length&&/Em execução/.test(await status()))break;
   }
  }
  assert.match(await status(),/Em execução/);
