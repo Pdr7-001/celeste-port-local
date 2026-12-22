@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame} from './adapter.mjs?v=3';
+import {startGame} from './adapter.mjs?v=4';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -9,7 +9,7 @@ const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec));return String(Math.floor
 const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
 
 // Windows charges the entire shared Wasm growth against the system commit limit.
-const memoryProfiles=/^Win/i.test(navigator.platform)?[12,10,8]:[15,12,10,8];
+const memoryProfiles=/^Win/i.test(navigator.platform)?[10,8]:[15,12,10,8];
 let profile=0;
 const MAX_LOG_LINES=250;
 let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
@@ -45,6 +45,7 @@ function appendLog(raw){
 
 function detectFatalLogHint(line){
  const s=String(line||'');
+ if(/allocate_virtual_memory out of memory|anon mmap error Out of memory/i.test(s))return 'A Unity pediu mais memória. Aguardando nova tentativa do jogo.';
  if(/out of memory|failed to grow|cannot allocate.*memory/i.test(s))return 'Memória virtual insuficiente no navegador (memory64). Tente fechar outras abas e recarregar.';
  if(/GEX_W64_TOP|arena.*exhausted/i.test(s))return 'Espaço de endereçamento do Wine esgotado.';
  if(/WebGPU.*lost|device lost/i.test(s))return 'Dispositivo WebGPU perdido. Recarregue a página ou verifique a aceleração de hardware.';
@@ -125,6 +126,25 @@ function describeProgress(p){
  return {status:'Preparando runtime...',title:'Preparando runtime',detail:'Verificando arquivos locais...',progress:null};
 }
 
+// gex allows one System per document, even after shutdown.
+async function launchFrame(options){
+ const frame=document.createElement('iframe');
+ frame.title=game.entry;
+ frame.allow='fullscreen; autoplay';
+ frame.style.cssText='display:block;width:100%;height:100%;border:0;min-width:0;min-height:0';
+ frame.src='./session.html?v=4';
+ await new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
+  frame.onload=()=>{clearTimeout(timeout);resolve();};
+  frame.onerror=()=>{clearTimeout(timeout);reject(Error('Falha ao carregar a sessão.'));};
+  options.container.replaceChildren(frame);
+ });
+ const child=frame.contentWindow;
+ if(typeof child?.startSession!=='function')throw Error('Não foi possível carregar o módulo da sessão.');
+ frame.focus({preventScroll:true});
+ return child.startSession(options);
+}
+
 async function boot(){
  if(!crossOriginIsolated){
   if(window.top!==window.self)throw Error('Abra esta página diretamente (fora de iframe) para ativar o isolamento de memória.');
@@ -149,10 +169,10 @@ async function boot(){
  const adapter=await navigator.gpu.requestAdapter();
  if(!adapter)throw Error('Nenhum adaptador WebGPU disponível. Verifique se a aceleração de hardware está ativa no navegador.');
 
- const url=new URL('runtime/site/windemo.mjs',location.href);
+
  const check=await fetch(new URL('runtime/nexus-runtime.json',location.href),{cache:'no-cache'});
  if(!check.ok||!(await check.json()).nexusDirect)throw Error('Pacote gex ainda não montado.');
- runtime=(await import(url.href)).start;
+ runtime=launchFrame;
  try{
   const cached=await restoreGame();
   if(cached)game=await prepareWindows(cached);
