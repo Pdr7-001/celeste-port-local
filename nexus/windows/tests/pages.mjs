@@ -56,7 +56,7 @@ try{
  assert.ok(bounds.width>1300&&bounds.height>700);
  await p.evaluate(()=>document.exitFullscreen());
  await p.setViewportSize({width:1024,height:800});
- for(let i=1;i<=46;i++){
+ for(let i=1;i<=44;i++){
   await p.waitForTimeout(5000);
   if(i===1){
  await p.locator('#log-panel summary').click();
@@ -66,10 +66,15 @@ try{
  }
   console.log('TIME',i*5,await status(),counts);
   if(await p.locator('#start').isEnabled())break;
-  if([18,32,46].includes(i)){
+  if([25,31,38,44].includes(i)){
+   const b=await p.locator('#canvas iframe').boundingBox();
+   console.log('RECT',b);
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i>=32&&pic.length&&/Em execução/.test(await status()))break;
+   if(i===25){
+    await p.mouse.move(b.x+b.width*.5,b.y+b.height*.968,{steps:10});
+    await p.waitForTimeout(600);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
+   }
   }
  }
  assert.match(await status(),/Em execução/);
