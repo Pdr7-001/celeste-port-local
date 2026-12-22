@@ -11,15 +11,20 @@ p.on('response',r=>{counts[r.status()]=(counts[r.status()]||0)+1;if(r.status()>=
 const status=()=>p.locator('#status').textContent();
 try{
  await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'Win32'}));
+ const denied=process.env.MODE==='denied';
+ await p.addInitScript(deny=>{
+ Object.defineProperty(navigator.storage,'estimate',{value:async()=>({quota:1024,usage:0})});
+ if(deny)Object.defineProperty(navigator.storage,'getDirectory',{value:async()=>{throw new DOMException('blocked','SecurityError')}});
+ },denied);
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
- for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=11';i++){
+ for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=12';i++){
   await p.waitForTimeout(5000);
-  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v11='+i);
+  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v12='+i);
   await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  }
  await p.locator('#archive').setInputFiles(process.argv[2]);
- assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=11');
+ assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=12');
 
  await p.locator('#quality:enabled').waitFor({timeout:90000});
  assert.equal(await p.locator('#quality').inputValue(),'auto');
@@ -56,25 +61,25 @@ try{
   if(i===1){
  await p.locator('#log-panel summary').click();
  await p.waitForTimeout(400);
- assert.match(await p.locator('#log-output').textContent(),/OPFS[\s\S]*Wine: 6\.5 GiB/);
+ assert.match(await p.locator('#log-output').textContent(),denied?/Disco paginado.*SecurityError/:/OPFS[\s\S]*Wine: 6\.5 GiB/);
  await p.locator('#log-panel summary').click();
  }
   console.log('TIME',i*5,await status(),counts);
   if(await p.locator('#start').isEnabled())break;
-  if([12,23,46].includes(i)){
+  if([18,32,46].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i>=23&&pic.length&&/Em execução/.test(await status()))break;
+   if(i>=32&&pic.length&&/Em execução/.test(await status()))break;
   }
  }
  assert.match(await status(),/Em execução/);
  assert.ok(await p.locator('#stage-overlay').isHidden());
- const diskSize=()=>p.evaluate(async()=>{
+ const diskSize=()=>denied?0:p.evaluate(async()=>{
  try{const dir=await (await navigator.storage.getDirectory()).getDirectoryHandle('gex-fs-nexus-win-temp-v10');
  return (await (await dir.getFileHandle('blocks')).getFile()).size;}catch(e){return e.name==='NotFoundError'?0:-1;}
  });
  console.log('DISK',await diskSize());
- assert.notEqual(await diskSize(),0);
+ if(!denied)assert.notEqual(await diskSize(),0);
  console.log('LOCKS',JSON.stringify(await p.evaluate(async()=>await navigator.locks.query())));
  await p.locator('#stop').click();
  await p.waitForFunction(()=>document.querySelector('#stage').hidden,null,{timeout:12000});

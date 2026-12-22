@@ -6,6 +6,12 @@ permissions:
   contents: read
 jobs:
   pages-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [small, denied]
+    env:
+      MODE: ${{ matrix.mode }}
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
