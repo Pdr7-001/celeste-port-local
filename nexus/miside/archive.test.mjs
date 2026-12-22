@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deflateRawSync} from 'node:zlib';
+import {deflateRawSync,gzipSync,brotliCompressSync} from 'node:zlib';
 import {Worker as NodeWorker} from 'node:worker_threads';
 import {crc32,selectEntries} from './archive-core.mjs';
 import {unpackArchive} from './archive.mjs';
@@ -57,3 +57,14 @@ test('rejects traversal, duplicates and oversized entries',()=>{
  assert.throws(()=>selectEntries(entries.map((x,i)=>({...x,size:i===2?2*1024**3:x.size}))),/limites/);
 });
 test('rejects already-cancelled import',async()=>{const controller=new AbortController();controller.abort();await assert.rejects(unpackArchive(new Blob([zip(build())]),{signal:controller.signal}),/abort/i);});
+for(const [kind,make] of [['ZIP store',f=>zip(f,0)],['ZIP deflate',f=>zip(f)],['RAR4',rar4],['RAR5',rar5]]){
+ for(const [suffix,compress] of [['gz',gzipSync],['br',brotliCompressSync]]){
+  test(kind+' preserves nested '+suffix+' build until normalization',async()=>{
+   const entries=build().map(([name,body])=>/\.(data|wasm|framework\.js)$/.test(name)?[name+'.'+suffix,compress(body)]:[name,body]);
+   const files=await unpackArchive(new Blob([make(entries)]));
+   assert.equal(files.length,4);assert.ok(files.some(f=>f.name==='game.wasm.'+suffix));
+   const found=await inspectBuild(files);assert.equal(await found.files.data.text(),'data');
+   assert.ok((await WebAssembly.instantiate(await found.files.code.arrayBuffer())).instance);
+  });
+ }
+}

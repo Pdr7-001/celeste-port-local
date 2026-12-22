@@ -4,6 +4,26 @@ export const safePath=name=>{
  const p=String(name).replaceAll('\\','/');
  return !p.includes('\0')&&!p.includes(':')&&!p.split('/').some(x=>!x||x==='.'||x==='..')?p:null;
 };
+export function findBuildEntries(map){
+ const paths=[...map.keys()],loaders=paths.filter(p=>p.endsWith('.loader.js'));
+ if(!loaders.length){
+  if(paths.some(p=>/\.exe$|(^|\/)UnityPlayer\.dll$/i.test(p)))throw Error('Instalação Windows detectada. ZIP/RAR não converte EXE ou DLL em WebGL.');
+  throw Error('Arquivo sem .loader.js de uma build Unity WebGL.');
+ }
+ if(loaders.length!==1)throw Error('Selecione somente uma build WebGL.');
+ if(paths.some(p=>/(^|\/)StreamingAssets\//i.test(p)))throw Error('Build com StreamingAssets externos ainda não suportada.');
+ const stem=loaders[0].slice(0,-'.loader.js'.length), selected={};
+ for(const [key,suffix] of Object.entries({loader:'.loader.js',framework:'.framework.js',data:'.data',code:'.wasm'})){
+  const p=stem+suffix, options=(key==='loader'?[p]:[p,p+'.gz',p+'.br']).filter(x=>map.has(x));
+  if(options.length!==1){
+   if(options.length>1)throw Error('Variantes duplicadas: '+p);
+   if(map.has(p+'.unityweb'))throw Error('Build com fallback .unityweb ainda não suportada.');
+   throw Error('Arquivo obrigatório ausente: '+p);
+  }
+  selected[key]={path:options[0],entry:map.get(options[0]),compression:options[0].endsWith('.gz')?'gzip':options[0].endsWith('.br')?'brotli':null};
+ }
+ return {stem,selected};
+}
 export function selectEntries(entries){
  if(entries.length>MAX_FILES)throw Error('Arquivo contém mais de 20 mil entradas.');
  const map=new Map(), lower=new Set();
@@ -12,25 +32,12 @@ export function selectEntries(entries){
   if(lower.has(path.toLowerCase()))throw Error('Arquivos duplicados: '+path);
   lower.add(path.toLowerCase());map.set(path,{...entry,path});
  }
- const paths=[...map.keys()], loaders=paths.filter(p=>p.endsWith('.loader.js'));
- if(!loaders.length){
-  if(paths.some(p=>/\.exe$|(^|\/)UnityPlayer\.dll$/i.test(p)))throw Error('Instalação Windows detectada no arquivo. ZIP/RAR não converte EXE ou DLL em WebGL.');
-  throw Error('Arquivo sem .loader.js de uma build Unity WebGL.');
- }
- if(loaders.length!==1)throw Error('Selecione somente uma build WebGL.');
- if(paths.some(p=>/(^|\/)StreamingAssets\//i.test(p)))throw Error('Build com StreamingAssets externos ainda não suportada.');
- const stem=loaders[0].slice(0,-'.loader.js'.length), selected=[];let total=0;
- for(const suffix of ['.loader.js','.framework.js','.data','.wasm']){
-  const p=stem+suffix, e=map.get(p);
-  if(!e){
-   if(paths.some(x=>x.startsWith(p+'.')))throw Error('Build WebGL comprimida internamente. Exporte com Compression Format Disabled.');
-   throw Error('Arquivo obrigatório ausente: '+p);
-  }
+ const {selected}=findBuildEntries(map);let total=0;
+ return Object.values(selected).map(({entry:e})=>{
   if(e.encrypted)throw Error('Arquivo protegido por senha. Descompacte localmente.');
   if(!Number.isSafeInteger(e.size)||e.size<=0||e.size>MAX_ENTRY||total+e.size>MAX_TOTAL)throw Error('Build excede os limites de 1,5 GiB por arquivo ou 2 GiB no total.');
-  total+=e.size;selected.push(e);
- }
- return selected;
+  total+=e.size;return e;
+ });
 }
 export function localFile(path,blob){
  const f=new File([blob],path.split('/').pop());Object.defineProperty(f,'webkitRelativePath',{value:path});return f;

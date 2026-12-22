@@ -32,3 +32,6 @@ Removidas as opções de login e streaming do MiSide. O acesso prioritário agor
 
 ### Leitor genérico Unity 3D
 `nexus/unity/` indexa arquivos serializados v22, tabelas de tipos e objetos, referências externas e cabeçalhos PE/IL2CPP, a partir de pasta ou ZIP/RAR local. Não executa scripts, renderiza conteúdo comercial ou reproduz jogos/níveis. A extração compartilha os leitores existentes sem alterar a seleção padrão WebGL.
+
+### Builds WebGL comprimidas
+O importador aceita arquivos .data, .wasm e .framework.js crus ou comprimidos em .gz/.br, inclusive dentro de ZIP/RAR. Normaliza localmente antes da execução no iframe isolado, usando a API DecompressionStream e mantendo os limites de tamanho após descompactar. Brotli depende do suporte do navegador. Não suporta fallback .unityweb, threads ou StreamingAssets externos. A alteração não converte instalações Windows em builds WebGL; MiSide original continua sem execução verificada.

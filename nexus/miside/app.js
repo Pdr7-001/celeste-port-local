@@ -7,8 +7,8 @@ function stop(){clearTimeout(timer);frame?.remove();frame=null;$('stage').hidden
 async function select(files,archive=false){
  extraction?.abort();extraction=new AbortController();const signal=extraction.signal;
  const token=++generation;build=null;$('launch').disabled=true;$('details').replaceChildren();status('Verificando os arquivos…');
- try{if(archive){$('cancel-import').hidden=false;files=await unpackArchive(files[0],{signal,status:message=>{if(token===generation)status(message)},progress:(n,total)=>{if(token===generation)status('Descompactando '+n+' de '+total+' arquivos…')}});}
- signal.throwIfAborted();const result=await inspectBuild(files);signal.throwIfAborted();if(token!==generation)return;build=result;for(const file of Object.values(build.files)){const li=document.createElement('li');li.textContent=file.name+' · '+(file.size/1048576).toFixed(2)+' MiB';$('details').append(li)}status('Arquivos reconhecidos. A compatibilidade só será confirmada ao iniciar.','ready');$('launch').disabled=false;}
+ try{$('cancel-import').hidden=false;if(archive){files=await unpackArchive(files[0],{signal,status:message=>{if(token===generation)status(message)},progress:(n,total)=>{if(token===generation)status('Descompactando '+n+' de '+total+' arquivos…')}});}
+ signal.throwIfAborted();const result=await inspectBuild(files,{signal,progress:message=>{if(token===generation)status(message)}});signal.throwIfAborted();if(token!==generation)return;build=result;for(const file of Object.values(build.files)){const li=document.createElement('li');li.textContent=file.name+' · '+(file.size/1048576).toFixed(2)+' MiB';$('details').append(li)}status('Arquivos reconhecidos. A compatibilidade só será confirmada ao iniciar.','ready');$('launch').disabled=false;}
  catch(e){if(token===generation)status(signal.aborted?'Importação cancelada.':e.message,signal.aborted?'':'error');}
  finally{if(token===generation){$('cancel-import').hidden=true;extraction=null;}}
 }
