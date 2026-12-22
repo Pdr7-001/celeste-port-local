@@ -9,19 +9,29 @@ p.on('response',r=>{counts[r.status()]=(counts[r.status()]||0)+1;if(r.status()>=
 const status=()=>p.locator('#status').textContent();
 try{
  await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'Win32'}));
+ await p.route('**/session.html*',async route=>{
+  const response=await route.fetch();
+  const body=(await response.text()).replace('...options,container:',`...options,env:[...options.env,'WINEDEBUG=-all,+virtual'],onLog:s=>{
+   if(/virtual:/i.test(s)&&!s.includes('err:virtual:')){
+     if(/(?:size |size=|, | )[0-9a-f]{7,}\\\\b|reserve|map_view.*[0-9a-f]{8}/i.test(s)) console.log('MAP',s.slice(0,220));
+     return;
+   }
+   options.onLog(s);
+  },container:`);
+  await route.fulfill({response,body});
+ });
+ p.on('console',m=>{if(m.text().startsWith('MAP'))console.log(m.text())});
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
  assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=6');
- await p.locator('#extended').check();
+
  await p.locator('#start').click({timeout:90000});
- await p.locator('#stop:enabled').click({timeout:60000});
- await p.locator('#start').click({timeout:10000});
- for(let i=1;i<=34;i++){
+ for(let i=1;i<=18;i++){
   await p.waitForTimeout(5000);
   if(i===1)console.log('PROFILE',(await p.locator('#log-output').textContent()).slice(0,70));
   console.log('TIME',i*5,await status(),counts);
-  if(await p.locator('#start').isEnabled())break;
+  if((await status()).includes('reservar memória')||await p.locator('#start').isEnabled())break;
   if([24,34].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:25,timeout:15000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
