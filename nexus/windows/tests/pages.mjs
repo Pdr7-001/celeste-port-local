@@ -9,18 +9,23 @@ p.on('response',r=>{counts[r.status()]=(counts[r.status()]||0)+1;if(r.status()>=
 const status=()=>p.locator('#status').textContent();
 try{
  await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'Win32'}));
- await p.route('**/session.html*',async route=>{
-  const response=await route.fetch();
-  const body=(await response.text()).replace('...options,container:',`...options,env:[...options.env,'WINEDEBUG=-all,+virtual'],onLog:s=>{
-   if(/virtual:/i.test(s)&&!s.includes('err:virtual:')){
-     if(/(?:size |size=|, | )[0-9a-f]{7,}\\\\b|reserve|map_view.*[0-9a-f]{8}/i.test(s)) console.log('MAP',s.slice(0,220));
-     return;
-   }
-   options.onLog(s);
-  },container:`);
-  await route.fulfill({response,body});
+ await p.addInitScript(()=>{
+  let launch;
+  Object.defineProperty(window,'startSession',{configurable:true,get:()=>launch,set:fn=>{
+   launch=options=>{
+    console.log('TRACE active',options.env.join(' '));
+    return fn({...options,env:[...options.env,'WINEDEBUG=-all,+virtual'],onLog:s=>{
+     if(/trace:virtual:/.test(s)){
+      for(const line of s.split('\n')){
+       const match=line.match(/([a-f0-9]{8,16})-([a-f0-9]{8,16})/i);
+       if(match&&parseInt(match[2],16)-parseInt(match[1],16)>=4194304||/size [0-9a-f]{7,}/i.test(line))console.log('MAP',line.slice(0,250));
+      }
+     }else options.onLog(s);
+    }});
+   };
+  }});
  });
- p.on('console',m=>{if(m.text().startsWith('MAP'))console.log(m.text())});
+ p.on('console',m=>{if(/^(TRACE|MAP)/.test(m.text()))console.log(m.text())});
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
