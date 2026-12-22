@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame} from './adapter.mjs';
+import {startGame} from './adapter.mjs?v=2';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -8,6 +8,9 @@ const say=s=>{const el=$('status');if(el)el.textContent=s;};
 const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
 
+// Windows charges the entire shared Wasm growth against the system commit limit.
+const memoryProfiles=/^Win/i.test(navigator.platform)?[8,6]:[15,12,8,6];
+let profile=0;
 const MAX_LOG_LINES=250;
 let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
 
@@ -205,6 +208,7 @@ function startWatch(id){
   if(!handle)return;
   try{
    const d=await handle.describe({pixels:false});
+   if(id!==runId||crash)return;
    const frames=Number(d?.frames||0);
    const list=Array.isArray(d?.list)?d.list:[];
    if(frames>0&&list.length>0){
@@ -223,11 +227,25 @@ function startWatch(id){
  },750);
 }
 
-$('start').onclick=async()=>{
+async function play(retry=false){
  if(busy||!game)return;
  const id=++runId;
- busy=true;enable(false);crash='';lastFrames=0;logLines=[];startAt=performance.now();
+ busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
  $('log-output').textContent='';$('log-count').textContent='0';
+ const memoryGiB=memoryProfiles[profile];
+ appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB.');
+ let memoryFailed=false;
+ function recover(){
+  if(id!==runId||!memoryFailed||!handle)return;
+  const again=profile+1<memoryProfiles.length;
+  finish(again?'Reduzindo a reserva de memória...':'O navegador recusou a reserva de '+memoryGiB+' GiB. Encerre outros aplicativos e tente novamente.');
+  if(again){
+   busy=true;enable(false);
+   profile++;
+   const token=runId;
+   setTimeout(()=>{if(token===runId){busy=false;play(true);}},1200);
+  }else $('log-panel').open=true;
+ }
  $('stage').hidden=false;
  $('stop').disabled=true;
  setOverlay({visible:true,title:'Preparando runtime',detail:'Conectando ao pacote gex e montando arquivos locais...',progress:null});
@@ -235,7 +253,8 @@ $('start').onclick=async()=>{
  $('stage').scrollIntoView({behavior:'smooth',block:'nearest'});
  startWatch(id);
  try{
-  handle=await startGame(runtime,game,$('canvas'),{
+  const started=await startGame(runtime,game,$('canvas'),{
+   memoryGiB,
    restAhead:Boolean($('prefetch')?.checked),
    progress:p=>{
     if(id!==runId||crash)return;
@@ -256,6 +275,11 @@ $('start').onclick=async()=>{
    log:msg=>{
     if(id!==runId)return;
     appendLog(msg);
+    if(!lastFrames&&/memory would not grow|unable to grow instance memory/i.test(msg)){
+     memoryFailed=true;
+     queueMicrotask(recover);
+     return;
+    }
     const hint=detectFatalLogHint(msg);
     if(hint&&!crash){
      say(hint);
@@ -275,18 +299,23 @@ $('start').onclick=async()=>{
     setOverlay({visible:true,title:'Processo interrompido',detail:crash,progress:0});
    }
   });
-  if(id!==runId){handle?.kill();return;}
+  if(id!==runId){started.kill();return;}
+  handle=started;
+  if(memoryFailed){started.exited.catch(()=>{});recover();return;}
   $('stop').disabled=false;
   const code=await handle.exited;
+  if(memoryFailed){recover();return;}
   if(id===runId)finish(crash||'Processo encerrado ('+code+').');
  }catch(e){
+  if(memoryFailed&&handle&&id===runId){recover();return;}
   if(id===runId){
    appendLog('[EXCEÇÃO] '+(e?.stack||e?.message||String(e)));
    $('log-panel').open=true;
    finish(crash||e.message||'Falha ao iniciar o jogo.');
   }
  }
-};
+}
+$('start').onclick=()=>play();
 
 $('forget').onclick=async()=>{
  if(busy)return;busy=true;enable(false);
