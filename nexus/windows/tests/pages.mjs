@@ -12,9 +12,25 @@ try{
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
- assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=7');
+ assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=8');
 
+ await p.locator('#quality:enabled').selectOption('fast',{timeout:90000});
  await p.locator('#start').click({timeout:90000});
+ const inner=p.frameLocator('#canvas iframe').locator('canvas');
+ await inner.waitFor({state:'attached',timeout:65000});
+ const dims=()=>inner.evaluate(c=>[c.width,c.height]);
+ console.log('SIZE',await dims());
+ assert.deepEqual(await dims(),[640,360]);
+ await p.setViewportSize({width:1440,height:900});
+ await p.locator('#full').click();
+ await p.waitForFunction(()=>document.fullscreenElement!==null);
+ assert.deepEqual(await dims(),[640,360]);
+ await p.waitForFunction(()=>document.querySelector('#canvas iframe').getBoundingClientRect().width>1300,null,{timeout:5000});
+ const bounds=await p.locator('#canvas iframe').boundingBox();
+ console.log('FULLSCREEN',bounds);
+ assert.ok(bounds.width>1300&&bounds.height>700);
+ await p.evaluate(()=>document.exitFullscreen());
+ await p.setViewportSize({width:1024,height:800});
  for(let i=1;i<=46;i++){
   await p.waitForTimeout(5000);
   if(i===1)console.log('PROFILE',(await p.locator('#log-output').textContent()).slice(0,70));
@@ -23,7 +39,7 @@ try{
   if([28,38,46].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i>=38&&pic.length)break;
+   if(i>=38&&pic.length&&/Em execução/.test(await status()))break;
   }
  }
  assert.match(await status(),/Em execução/);
