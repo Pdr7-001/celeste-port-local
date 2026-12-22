@@ -38,13 +38,13 @@ export function localFile(path,blob){
 const crcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i&1)?(0xedb88320^(i>>>1)):(i>>>1);return i>>>0;});
 export function updateCRC(crc,bytes){for(const b of bytes)crc=crcTable[(crc^b)&255]^(crc>>>8);return crc>>>0;}
 export function crc32(bytes){return (updateCRC(0xffffffff,bytes)^0xffffffff)>>>0;}
-export function extractRarBuild(extractor,progress=()=>{}){
+export function extractRarBuild(extractor,progress=()=>{},selector=selectEntries){
  const list=extractor.getFileList(), flags=list.arcHeader.flags;
  if(flags.volume)throw Error('RAR dividido em partes. Descompacte todas as partes localmente.');
  if(flags.headerEncrypted)throw Error('RAR protegido por senha. Descompacte localmente.');
  const entries=[];
  for(const h of list.fileHeaders){if(entries.length>=MAX_FILES)throw Error('RAR contém mais de 20 mil entradas.');entries.push({name:h.name,size:h.unpSize,directory:h.flags.directory,encrypted:h.flags.encrypted});}
- const selected=new Map(selectEntries(entries).map(e=>[e.name,e])), output=[],seen=new Set();
+ const selected=new Map(selector(entries).map(e=>[e.name,e])), output=[],seen=new Set();
  progress(0,selected.size);
  // node-unrar-js accepts a predicate on FileHeader and preserves archive paths.
  for(const {fileHeader:h,extraction} of extractor.extract({files:h=>selected.has(h.name)}).files){

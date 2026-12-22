@@ -21,8 +21,8 @@ export async function zipDirectory(blob,signal){
  if(p!==size)throw Error('Diretório ZIP inconsistente.');
  return {entries,start};
 }
-export async function unpackZipBuild(blob,progress=()=>{},signal){
- const {entries,start}=await zipDirectory(blob,signal), selected=selectEntries(entries), files=[];
+export async function unpackZipBuild(blob,progress=()=>{},signal,selector=selectEntries){
+ const {entries,start}=await zipDirectory(blob,signal), selected=selector(entries), files=[];
  progress(0,selected.length);
  for(const e of selected){
   check(signal);

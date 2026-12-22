@@ -29,3 +29,6 @@ A página prioriza um link para o catálogo de streaming WARPLAY.CLOUD, que anun
 
 ### Execução sem conta
 Removidas as opções de login e streaming do MiSide. O acesso prioritário agora abre o WebWindows, um tradutor x86/x64 para WASM com Wine; o teste de Notepad x64 foi observado funcionando no navegador. A pasta original do jogo pode ser selecionada no runtime e o NEXUS mantém as alternativas WebGL e v64. A compatibilidade específica com MiSide não foi verificada.
+
+### Leitor genérico Unity 3D
+`nexus/unity/` indexa arquivos serializados v22, tabelas de tipos e objetos, referências externas e cabeçalhos PE/IL2CPP, a partir de pasta ou ZIP/RAR local. Não executa scripts, renderiza conteúdo comercial ou reproduz jogos/níveis. A extração compartilha os leitores existentes sem alterar a seleção padrão WebGL.

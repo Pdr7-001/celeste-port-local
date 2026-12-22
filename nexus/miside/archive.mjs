@@ -1,12 +1,13 @@
 import {MAX_RAR,localFile} from './archive-core.mjs';
 import {unpackZipBuild} from './zip.mjs';
 import {rarVersion} from '../../rar.js';
-export async function unpackArchive(file,{progress=()=>{},status=()=>{},signal}={}){
+import {selectUnityEntries} from '../unity/archive-selection.mjs';
+export async function unpackArchive(file,{progress=()=>{},status=()=>{},signal,mode='webgl'}={}){
  if(!file?.size)throw Error('Selecione um ZIP ou RAR válido.');
  signal?.throwIfAborted();
  const head=new Uint8Array(await file.slice(0,8).arrayBuffer()), version=rarVersion(head);
  if(!version){
-  if(head[0]===80&&head[1]===75){status('ZIP detectado. Verificando diretório…');return unpackZipBuild(file,progress,signal);}
+  if(head[0]===80&&head[1]===75){status('ZIP detectado. Verificando diretório…');return unpackZipBuild(file,progress,signal,mode==='unity'?selectUnityEntries:undefined);}
   throw Error('Formato não reconhecido. Selecione ZIP ou RAR 4/5.');
  }
  if(file.size>MAX_RAR)throw Error('RAR maior que 1 GiB. Descompacte e selecione a pasta.');
@@ -27,7 +28,7 @@ export async function unpackArchive(file,{progress=()=>{},status=()=>{},signal}=
     if(data.kind==='progress')progress(data.n,data.total);
     if(data.kind==='done')try{resolve(data.entries.map(({path,blob})=>localFile(path,blob)))}catch(e){reject(e)}
    };
-   arm();worker.postMessage(file);
+   arm();worker.postMessage({file,mode});
   });
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);worker.terminate();}
 }
