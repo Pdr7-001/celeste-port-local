@@ -17,3 +17,6 @@ O Nexus Circuit é um jogo original que demonstra download automático de pacote
 
 ## v1.3 — MiSide / Unity WebGL
 O cartão abre `miside/`, um adaptador experimental que identifica builds Unity WebGL modernas com quatro arquivos não comprimidos (`.loader.js`, `.framework.js`, `.wasm`, `.data`). A execução ocorre em iframe de origem opaca, sem acesso aos caches do hub. Não converte a instalação Windows e não inclui uma build de MiSide. Há um acesso opcional ao Shadow PC oficial em nova aba para executar uma cópia Windows adquirida separadamente; requer assinatura e disponibilidade regional. O jogo não foi testado. Builds com StreamingAssets, threads, compressão ou armazenamento persistente não são suportadas por este protótipo.
+
+### MiSide — importação ZIP/RAR
+O adaptador importa ZIP clássico (store/deflate), RAR4/RAR5 de volume único ou pasta. Usa o descompactador UnRAR WASM local existente; seleciona apenas os quatro arquivos da build Unity WebGL, preservando os caminhos e rejeitando instaladores Windows. ZIP até 4 GiB, RAR até 1 GiB; 1,5 GiB por arquivo e 2 GiB de dados selecionados. Nenhum conteúdo é enviado ao servidor. A importação não converte uma instalação Windows em WebGL.
