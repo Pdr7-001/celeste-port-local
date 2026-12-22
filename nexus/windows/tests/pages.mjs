@@ -14,14 +14,7 @@ try{
   Object.defineProperty(window,'startSession',{configurable:true,get:()=>launch,set:fn=>{
    launch=options=>{
     console.log('TRACE active',options.env.join(' '));
-    return fn({...options,env:[...options.env,'WINEDEBUG=-all,+virtual'],onLog:s=>{
-     if(/trace:virtual:/.test(s)){
-      for(const line of s.split('\n')){
-       const match=line.match(/([a-f0-9]{8,16})-([a-f0-9]{8,16})/i);
-       if(match&&parseInt(match[2],16)-parseInt(match[1],16)>=4194304||/size [0-9a-f]{7,}/i.test(line))console.log('MAP',line.slice(0,250));
-      }
-     }else options.onLog(s);
-    }});
+    return fn({...options,args:[...options.args,'-systemallocator']});
    };
   }});
  });
@@ -32,12 +25,12 @@ try{
  assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=6');
 
  await p.locator('#start').click({timeout:90000});
- for(let i=1;i<=18;i++){
+ for(let i=1;i<=32;i++){
   await p.waitForTimeout(5000);
   if(i===1)console.log('PROFILE',(await p.locator('#log-output').textContent()).slice(0,70));
   console.log('TIME',i*5,await status(),counts);
-  if((await status()).includes('reservar memória')||await p.locator('#start').isEnabled())break;
-  if([24,34].includes(i)){
+  if(await p.locator('#start').isEnabled())break;
+  if([24,32].includes(i)){
    const pic=await p.screenshot({type:'jpeg',quality:25,timeout:15000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
   }
