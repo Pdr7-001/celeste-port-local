@@ -5,7 +5,7 @@
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}body{display:grid;place-items:center}</style>
 <body>
 <script type="module">
-import {start} from './runtime/site/windemo.mjs';
+import {start} from './runtime/site/windemo.mjs?v=10';
 window.startSession=options=>start({
  ...options,container:document.body,
  // Recreate Blob handles in this realm without copying the game into an ArrayBuffer.

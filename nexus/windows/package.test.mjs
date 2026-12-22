@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectWindowsEntries,prepareWindows,peMachine} from './package.mjs';
-import {launchOptions,startGame,profilesFor} from './adapter.mjs';
+import {launchOptions,startGame,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs';
 const names=['Outer/Foo.exe','Outer/UnityPlayer.dll','Outer/Foo_Data/level0','Outer/GameAssembly.dll','Outer/Data/empty','Outer/UnityCrashHandler64.exe'];
 const list=names.map(name=>({name,size:10}));
 function pe(machine=0x8664){const buf=new ArrayBuffer(128),d=new DataView(buf);d.setUint16(0,0x5a4d,true);d.setUint32(60,64,true);d.setUint32(64,0x4550,true);d.setUint16(68,machine,true);d.setUint16(84,2,true);d.setUint16(88,machine===0x8664?0x20b:0x10b,true);return new Blob([buf]);}
@@ -33,7 +33,7 @@ test('direct launch, not cmd or explorer',()=>{const o=launchOptions({entry:'Foo
 test('call runtime exactly once and return handle',async()=>{let n=0;const result=await startGame(o=>{n++;return o.nexusEntry},{entry:'Foo.exe',files:{}},{});assert.equal(n,1);assert.equal(result,'Foo.exe');});
 test('no fake runtime',async()=>assert.rejects(()=>startGame(null,{},{})));
 
-for(const memoryGiB of [7,8,10,12,15]){
+for(const memoryGiB of [6,6.5,7,8,10,12,15]){
  test('Unity allocator at '+memoryGiB+' GiB',()=>{
   const o=launchOptions({entry:'Foo.exe',files:{}},{},{memoryGiB});
   assert.equal(o.args.includes('-systemallocator'),memoryGiB<=8);
@@ -50,6 +50,30 @@ for(const [quality,memoryGiB,w,h] of [['auto',7,640,360],['fast',8,640,360],['au
  });
 }
 
-test('Windows starts with a smaller address range',()=>assert.equal(profilesFor(true,false)[0],7));
+test('Windows starts with a smaller address range',()=>assert.equal(profilesFor(true,false)[0],6.5));
 test('extended memory requires opt-in on Windows',()=>assert.equal(profilesFor(true,true)[0],15));
 test('non-Windows profile stays unchanged',()=>assert.deepEqual(profilesFor(false,false),[15,12,10,8]));
+
+test('OPFS unavailable',async()=>assert.equal(await sessionDisk({},0),null));
+test('insufficient disk quota',async()=>assert.equal(await sessionDisk({estimate:async()=>({quota:1024,usage:0}),getDirectory:async()=>({getDirectoryHandle:async()=>{throw new DOMException('','NotFoundError')}})},1024),null));
+test('scratch disk clears only its own blocks',async()=>{
+ const calls=[];
+ const root={getDirectoryHandle:async n=>{calls.push(n);return {removeEntry:async f=>calls.push(f)}}};
+ const disk=await sessionDisk({getDirectory:async()=>root},0);
+ assert.deepEqual(calls,['gex-fs-nexus-win-temp-v10','blocks']);
+ const opts=launchOptions({entry:'Foo.exe',files:{}},{},disk);
+ assert.deepEqual(opts.filesystem,{kind:'opfs',name:'nexus-win-temp-v10'});
+});
+test('new disk need not exist',async()=>clearScratch({getDirectoryHandle:async()=>{throw new DOMException('','NotFoundError')}}));
+test('locked disk is never reused',async()=>assert.rejects(()=>clearScratch({getDirectoryHandle:async()=>{throw new DOMException('','NoModificationAllowedError')}})));
+test('fatal kernel exhaustion',()=>assert.equal(kernelOOM('the global kernel could not allocate 16777216 bytes'),true));
+test('address reservation warning is not a kernel crash',()=>assert.equal(kernelOOM('1525.6 MiB refused (ENOMEM)'),false));
+
+test('low-memory startup',()=>{
+ for(const memoryGiB of profilesFor(true,false)){
+  const o=launchOptions({entry:'Foo.exe',files:{}},{},{memoryGiB});
+  assert.equal(o.debug.cpus,'1');
+  assert.deepEqual(o.size,{w:640,h:360});
+  assert.ok(o.args.includes('-screen-quality'));
+ }
+});

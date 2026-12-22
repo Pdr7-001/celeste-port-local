@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,profilesFor} from './adapter.mjs?v=9';
+import {startGame,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=10';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -150,7 +150,7 @@ async function launchFrame(options){
  resizeObserver=new ResizeObserver(([entry])=>fit(entry.contentRect.width,entry.contentRect.height));
  resizeObserver.observe(options.container);
  fit(options.container.clientWidth,options.container.clientHeight);
- frame.src='./session.html?v=6';
+ frame.src='./session.html?v=10';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};
@@ -270,7 +270,7 @@ function startWatch(id){
  },1000);
 }
 
-async function play(retry=false){
+async function play(retry=false,disk=null){
  if(busy||!game)return;
  if(!retry){
   profile=0;
@@ -280,6 +280,7 @@ async function play(retry=false){
  busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
  $('log-output').textContent='';$('log-count').textContent='0';
  const memoryGiB=memoryProfiles[profile];
+ appendLog(disk?'[NEXUS] Disco temporário local (OPFS).':'[NEXUS] Disco em memória.');
  appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB.');
  let memoryFailed=false,guestFailure=false,lastUpdate=-Infinity,phase='';
  function stopBlockedGuest(){
@@ -308,7 +309,7 @@ async function play(retry=false){
  startWatch(id);
  try{
   const started=await startGame(runtime,game,$('canvas'),{
-   memoryGiB,quality:$('quality').value,
+   filesystem:disk?.filesystem,memoryGiB,quality:$('quality').value,
    restAhead:Boolean($('prefetch')?.checked),
    progress:p=>{
     if(id!==runId||crash)return;
@@ -354,10 +355,14 @@ async function play(retry=false){
    },
    crash:c=>{
     if(id!==runId)return;
-    crash='Falha no processo: '+(c.reason||c.name||'desconhecida');
+    crash=kernelOOM(c.reason)?'O kernel do gex ficou sem memória. A sessão foi encerrada.':'Falha no processo: '+(c.reason||c.name||'desconhecida');
     $('log-panel').open=true;
     appendLog('[CRASH] '+JSON.stringify(c));
     say(crash);
+    if(kernelOOM(c.reason)){
+     queueMicrotask(()=>{if(id===runId)finish(crash);});
+     return;
+    }
     setOverlay({visible:true,title:'Processo interrompido',detail:crash,progress:0});
    }
   });
@@ -381,12 +386,22 @@ async function startExclusive(retry=false){
  if(busy||!game)return;
  if(!navigator.locks)return play(retry);
  try{
-  await navigator.locks.request('nexus-windows-runtime',{ifAvailable:true},lock=>{
+  await navigator.locks.request('nexus-windows-runtime',{ifAvailable:true},async lock=>{
    if(!lock){if(!busy)say('O jogo já está aberto em outra aba. Encerre essa sessão antes de jogar aqui.');return;}
    if(busy||!game)return;
+   let disk;
+   if(windowsHost){
+    busy=true;enable(false);
+    try{disk=await sessionDisk(navigator.storage,game.size);}
+    catch(e){console.warn('Disco temporário indisponível',e.message);}
+    finally{busy=false;}
+   }
    // Removing the iframe can leave its exited promise pending.
    const stopped=new Promise(resolve=>{releaseSession=resolve;});
-   return Promise.race([play(retry),stopped]);
+   try{await Promise.race([play(retry,disk),stopped]);}
+   finally{
+    if(disk)await clearScratch(disk.root).catch(e=>console.warn('Limpeza adiada',e.message));
+   }
   });
  }catch(e){if(!busy)say(e.message);}
 }

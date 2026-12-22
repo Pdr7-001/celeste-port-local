@@ -14,6 +14,10 @@ FETCH_EMIT = "if (p.phase === 'ready') emit();"
 def patch(source):
     if source.count(HOOK) != 1 or source.count(SPAWN) != 1 or source.count(SYSTEM) != 1 or source.count(FETCH_EMIT) != 1:
         raise ValueError('Pinned loader does not match integration anchors')
+    disk = 'new OPFSFilesystem(sys, { name: where.name, wait: true })'
+    if source.count(disk) != 1:
+        raise ValueError('Pinned OPFS integration changed')
+    source = source.replace(disk, 'new OPFSFilesystem(sys, { name: where.name, cache: 64, wait: true })')
     source = source.replace(SYSTEM, "const sys = new System({ arch: 'x86', mem64: !!opts.nexusFiles, debug: { ...(opts.debug ?? {}) } });")
     source = source.replace(FETCH_EMIT, "if (p.phase === 'boot' || p.phase === 'ready') emit();")
     source = source.replace(HOOK, r"""  let nexusCwd;
