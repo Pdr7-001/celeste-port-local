@@ -9,10 +9,18 @@ p.on('response',r=>{counts[r.status()]=(counts[r.status()]||0)+1;if(r.status()>=
 const status=()=>p.locator('#status').textContent();
 try{
  await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'Win32'}));
- await p.route('**/adapter.mjs*',async route=>{
- const r=await route.fetch();
- await route.fulfill({response:r,body:(await r.text()).replace('0x200000000','0x180000000')});
- });
+ await p.addInitScript(gib=>{
+ if(self===top)return;
+ Object.defineProperty(window,'startSession',{set(fn){
+ Object.defineProperty(window,'startSession',{value:opts=>{
+ const idx=opts.env.findIndex(x=>x.startsWith('GEX_W64_TOP='));
+ if(idx<0)throw Error('missing guest cap');
+ opts.env[idx]='GEX_W64_TOP=0x'+(gib*2**30).toString(16);
+ document.body.dataset.cap=opts.env[idx];
+ return fn(opts);
+ }});
+ },configurable:true});
+ },Number(process.env.GIB));
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  await p.locator('#archive').setInputFiles(process.argv[2]);
@@ -23,6 +31,7 @@ try{
  const inner=p.frameLocator('#canvas iframe').locator('canvas');
  await inner.waitFor({state:'attached',timeout:65000});
  const dims=()=>inner.evaluate(c=>[c.width,c.height]);
+ console.log('CAP',await p.frameLocator('#canvas iframe').locator('body').getAttribute('data-cap'));
  console.log('SIZE',await dims());
  assert.deepEqual(await dims(),[640,360]);
  await p.setViewportSize({width:1440,height:900});
