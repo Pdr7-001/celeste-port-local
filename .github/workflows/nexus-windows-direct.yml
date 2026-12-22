@@ -29,3 +29,5 @@ jobs:
           npx playwright install --with-deps chromium
           mv "$RUNNER_TEMP/nexus-runtime" nexus/windows/runtime
           timeout 240 node nexus/windows/tests/smoke.mjs "$PWD" "$RUNNER_TEMP/guest.exe"
+          x86_64-w64-mingw32-gcc -Os -static -o "$RUNNER_TEMP/graphics.exe" nexus/windows/tests/graphics.c -ld3d11 -ldxgi -ldxguid
+          timeout 240 node nexus/windows/tests/smoke.mjs "$PWD" "$RUNNER_TEMP/graphics.exe"
