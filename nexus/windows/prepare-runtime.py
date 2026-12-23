@@ -17,12 +17,18 @@ def patch(source):
     disk = 'new OPFSFilesystem(sys, { name: where.name, wait: true })'
     if source.count(disk) != 1:
         raise ValueError('Pinned OPFS integration changed')
-    source = source.replace(disk, 'new OPFSFilesystem(sys, { name: where.name, cache: 64, wait: true })')
+    source = source.replace(disk, 'new OPFSFilesystem(sys, { name: where.name, cache: 16, wait: true })')
     fallback = 'new MemoryFilesystem(sys)'
     if source.count(fallback) != 1:
         raise ValueError('Unexpected filesystem selection')
     source = source.replace(fallback, "(where?.kind === 'paged' ? pagedDisk(Object.getPrototypeOf(MemoryFilesystem), sys) : new MemoryFilesystem(sys))")
     source = "import { pagedDisk } from '../../paged-disk.mjs?v=12';\n" + source
+    lazy = "fs.setLazySource(new URL('./lazy-source.mjs', import.meta.url), {"
+    data = 'data: { base: at(params.lazy'
+    if source.count(lazy) != 1 or source.count(data) != 1:
+        raise ValueError('Pinned lazy source changed')
+    source = source.replace(lazy, "fs.setLazySource(new URL('../../local-source.mjs?v=17', import.meta.url), {")
+    source = source.replace(data, 'data: { local: opts.nexusFiles ? Object.values(opts.nexusFiles) : [], base: at(params.lazy')
     source = source.replace(SYSTEM, "const sys = new System({ arch: 'x86', mem64: !!opts.nexusFiles, debug: { ...(opts.debug ?? {}) } });")
     source = source.replace(FETCH_EMIT, "if (p.phase === 'boot' || p.phase === 'ready') emit();")
     source = source.replace(HOOK, r"""  let nexusCwd;
@@ -32,13 +38,24 @@ def patch(source):
       throw new Error('Wine prefix not available in launch manifest');
     nexusCwd = (prefix.endsWith('/') ? prefix.slice(0, -1) : prefix) + '/drive_c/Nexus/game';
     const local = Object.create(null);
+    const deferred = [];
+    let index = 0, saved = 0;
     for (const [path, blob] of Object.entries(opts.nexusFiles)) {
       if (!(blob instanceof Blob) || path.split('/').some(s => !s || s === '.' || s === '..' || s.includes(String.fromCharCode(92)) || s.includes(':')))
         throw new Error('Invalid guest game path');
-      local[nexusCwd + '/' + path] = blob;
+      const guest = nexusCwd + '/' + path;
+      if (params.lazy && blob.size >= 1048576 && /_Data\//i.test(path) && !/\.(dll|exe)$/i.test(path)) {
+        deferred.push([guest, blob.size, 'nexus-local:' + index, 0o644]);
+        saved += blob.size;
+      } else local[guest] = blob;
+      index++;
     }
     if (!Object.hasOwn(opts.nexusFiles, opts.nexusEntry)) throw new Error('Missing guest executable');
     fs.addFiles(local);
+    if (deferred.length) {
+      fs.addTar(null, { lazy: deferred });
+      opts.onLog?.('[NEXUS] Leitura local sob demanda: ' + deferred.length + ' arquivos, ' + Math.round(saved / 1048576) + ' MiB.');
+    }
   }
 """ + HOOK)
     return source.replace(SPAWN, "const proc = sys.spawn(argv, { env, cwd: nexusCwd ?? nt.cwd ?? '/' });")
