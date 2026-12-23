@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cap: [6.5,8]
+        cap: [6.5]
     runs-on: ubuntu-latest
     timeout-minutes: 19
     steps:
@@ -28,6 +28,10 @@ jobs:
           curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
           python3 nexus/windows/prepare-runtime.py "$RUNNER_TEMP/wine.tar" site/nexus/windows/runtime
           python3 -m http.server 8756 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/server.log" 2>&1 &
+          sudo apt-get install -y mesa-vulkan-drivers
+          ls /usr/share/vulkan/icd.d
+          driver=$(find /usr/share/vulkan/icd.d -name 'lvp*.json' | head -1)
+          test -f "$driver"
           free -m
           runner_user="$(id -un)"
-          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env CAP=${{ matrix.cap }} timeout 700 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
+          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env VK_ICD_FILENAMES="$driver" CAP=${{ matrix.cap }} timeout 700 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"

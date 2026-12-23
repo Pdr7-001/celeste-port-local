@@ -77,17 +77,6 @@ def assemble(archive, dest):
             with tf.extractfile(m) as src, out.open('xb') as dst:
                 while chunk := src.read(1024*1024):
                     dst.write(chunk)
-    # The GL ring lease must outlive the response deadline during shader compilation.
-    for filename, wait in [('worker-pQzONHzr.mjs','Atomics.wait(a,W,ni,3e4)'),
-                           ('compositor-worker-Xa_mSJ0i.mjs','Atomics.wait(a,O,I,3e4)')]:
-        worker = dest / 'rt' / filename
-        js = worker.read_text(encoding='utf-8')
-        if js.count(wait)!=1 or js.count('Date.now()+3e4')!=2 or js.count('the GL device did not answer in thirty seconds')!=1:
-            raise ValueError('Unexpected GL bridge deadline: '+filename)
-        js = js.replace('Date.now()+3e4','Date.now()+155000')
-        js = js.replace(wait, wait.replace('3e4','150000'))
-        js = js.replace('the GL device did not answer in thirty seconds','the GL device did not answer in 150 seconds')
-        worker.write_text(js,encoding='utf-8')
     loader = dest / 'site/windemo.mjs'
     manifest = json.loads((dest / 'project/build/web/nt.json').read_text(encoding='utf-8'))
     if not any(e.startswith('WINEPREFIX=/') for e in manifest.get('env', [])):
