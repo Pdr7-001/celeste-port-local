@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,profilesFor,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=12';
+import {startGame,usesCompactProfile,profilesFor,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=13';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -8,8 +8,7 @@ const say=s=>{const el=$('status');if(el)el.textContent=s;};
 const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
 
-// Windows charges the entire shared Wasm growth against the system commit limit.
-const windowsHost=/^Win/i.test(navigator.platform);
+const compactHost=usesCompactProfile(navigator.platform,navigator.userAgent);
 let memoryProfiles,releaseSession;
 let profile=0;
 const MAX_LOG_LINES=250;
@@ -181,7 +180,7 @@ async function boot(){
   if(['auto','fast','sharp'].includes(saved))$('quality').value=saved;
  }catch{}
  $('quality').onchange=()=>{try{localStorage.setItem('nexus-windows-quality',$('quality').value);}catch{}};
- $('extended-label').hidden=!windowsHost;
+ $('extended-label').hidden=!compactHost;
  const memStatus=checkMemory64();
  if(memStatus!=='ok'){
   throw Error(memStatus==='no-mem64'
@@ -289,14 +288,14 @@ async function play(retry=false,disk=null){
  if(busy||!game)return;
  if(!retry){
   profile=0;
-  memoryProfiles=profilesFor(windowsHost,$('extended').checked);
+  memoryProfiles=profilesFor(compactHost,$('extended').checked);
  }
  const id=++runId;
  busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
  $('log-output').textContent='';$('log-count').textContent='0';
  const memoryGiB=memoryProfiles[profile];
  appendLog(disk?.reason?'[NEXUS] Disco paginado fora do kernel ('+disk.reason+'), cache de 64 MiB.':disk?'[NEXUS] Disco temporário local (OPFS), cache de 64 MiB.':'[NEXUS] Disco em memória.');
- appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB.');
+ appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB. Esse limite não inclui o kernel gex nem o navegador.');
  let memoryFailed=false,guestFailure=false,lastUpdate=-Infinity,phase='';
  function stopBlockedGuest(){
   if(id!==runId||lastFrames||crash||!handle)return;
@@ -399,13 +398,13 @@ async function play(retry=false,disk=null){
 }
 async function startExclusive(retry=false){
  if(busy||!game)return;
- if(!navigator.locks)return play(retry,windowsHost?pagedSession('Web Locks indisponível'):null);
+ if(!navigator.locks)return play(retry,compactHost?pagedSession('Web Locks indisponível'):null);
  try{
   await navigator.locks.request('nexus-windows-runtime',{ifAvailable:true},async lock=>{
    if(!lock){if(!busy)say('O jogo já está aberto em outra aba. Encerre essa sessão antes de jogar aqui.');return;}
    if(busy||!game)return;
    let disk;
-   if(windowsHost){
+   if(compactHost){
     busy=true;enable(false);
     try{disk=await sessionDisk(navigator.storage);}
     catch(e){disk=pagedSession(e.name);}

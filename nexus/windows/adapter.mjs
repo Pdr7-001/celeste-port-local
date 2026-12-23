@@ -1,5 +1,8 @@
-export function profilesFor(windows,extended){
- if(!windows)return [15,12,10,8];
+export function usesCompactProfile(platform,userAgent=''){
+ return /^Win/i.test(platform)||(/^Linux/i.test(platform)&&!/Android/i.test(userAgent));
+}
+export function profilesFor(compact,extended){
+ if(!compact)return [15,12,10,8];
  if(extended)return [15,12,10,8,7];
  return [6.5,6];
 }

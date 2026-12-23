@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectWindowsEntries,prepareWindows,peMachine} from './package.mjs';
-import {launchOptions,startGame,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs';
+import {launchOptions,startGame,usesCompactProfile,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs';
 const names=['Outer/Foo.exe','Outer/UnityPlayer.dll','Outer/Foo_Data/level0','Outer/GameAssembly.dll','Outer/Data/empty','Outer/UnityCrashHandler64.exe'];
 const list=names.map(name=>({name,size:10}));
 function pe(machine=0x8664){const buf=new ArrayBuffer(128),d=new DataView(buf);d.setUint16(0,0x5a4d,true);d.setUint32(60,64,true);d.setUint32(64,0x4550,true);d.setUint16(68,machine,true);d.setUint16(84,2,true);d.setUint16(88,machine===0x8664?0x20b:0x10b,true);return new Blob([buf]);}
@@ -52,7 +52,7 @@ for(const [quality,memoryGiB,w,h] of [['auto',7,640,360],['fast',8,640,360],['au
 
 test('Windows starts with a smaller address range',()=>assert.equal(profilesFor(true,false)[0],6.5));
 test('extended memory requires opt-in on Windows',()=>assert.equal(profilesFor(true,true)[0],15));
-test('non-Windows profile stays unchanged',()=>assert.deepEqual(profilesFor(false,false),[15,12,10,8]));
+test('other platforms keep their existing profile',()=>assert.deepEqual(profilesFor(false,false),[15,12,10,8]));
 
 import {pagedDisk} from './paged-disk.mjs';
 test('OPFS unavailable',async()=>assert.equal((await sessionDisk({})).filesystem.kind,'paged'));
@@ -103,4 +103,20 @@ test('low-memory startup',()=>{
   assert.deepEqual(o.size,{w:640,h:360});
   assert.ok(o.args.includes('-screen-quality'));
  }
+});
+
+for(const platform of ['Linux x86_64','Linux aarch64','Win32']){
+ test(platform+' uses compact defaults',()=>{
+  const compact=usesCompactProfile(platform);
+  assert.equal(compact,true);
+  assert.deepEqual(profilesFor(compact,false),[6.5,6]);
+  assert.equal(profilesFor(compact,true)[0],15);
+  const opt=launchOptions({entry:'Foo.exe',files:{}},{},{memoryGiB:profilesFor(compact,false)[0],quality:'auto'});
+  assert.deepEqual(opt.size,{w:640,h:360});
+  assert.ok(opt.args.includes('-systemallocator'));
+ });
+}
+test('Android and macOS are not Linux desktop',()=>{
+ assert.equal(usesCompactProfile('Linux armv8l','Android 14'),false);
+ assert.equal(usesCompactProfile('MacIntel'),false);
 });
