@@ -7,13 +7,9 @@ permissions:
 jobs:
   pages-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: 92b1260428ead44bbc678d49f6f3a4bdfd269c14
-          path: site
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -21,10 +17,6 @@ jobs:
           npm install --no-save playwright jpeg-js
           npx playwright install chromium
           timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
-          curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
-          cp nexus/windows/{prepare-runtime.py,local-source.mjs,session.html,app.mjs,index.html} site/nexus/windows/
-          python3 site/nexus/windows/prepare-runtime.py "$RUNNER_TEMP/wine.tar" site/nexus/windows/runtime
-          python3 -m http.server 8756 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/server.log" 2>&1 &
           free -m
           runner_user="$(id -un)"
-          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- timeout 600 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
+          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- timeout 535 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
