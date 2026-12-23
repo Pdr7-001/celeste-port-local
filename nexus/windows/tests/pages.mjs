@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:{width:1024,height:800}});
 const p=await context.newPage();
-p.on('console',m=>{if(m.text().startsWith('WINE')||m.type()==='error'||m.type()==='warning'&&!m.text().includes('[mesa-gl]'))console.log('WARN',m.text().slice(0,170))});
+p.on('console',m=>{if(m.type()==='error'||m.text().startsWith('WINE')||m.type()==='warning'&&!m.text().includes('[mesa-gl]'))console.log('WARN',m.text().slice(0,170))});
 p.on('pageerror',e=>console.error(String(e).slice(0,300)));
 p.on('requestfailed',r=>console.log('FAIL',r.url().split('?')[0],r.failure().errorText));
 let counts={};
@@ -18,7 +18,7 @@ try{
  Object.defineProperty(window,'startSession',{value:async opts=>{
  const idx=opts.env.findIndex(e=>e.startsWith('GEX_W64_TOP='));
  opts.env[idx]='GEX_W64_TOP=0x'+(cap*2**30).toString(16);
- opts.debug.cpus='2';
+ if(cap===8)opts.debug.cpus='2';
  console.log('WINE',opts.env[idx],opts.debug.cpus);
  const h=await fn(opts);
  window.playerLog=async()=>{
@@ -29,11 +29,11 @@ try{
  }});
  }});
  },Number(process.env.CAP));
- await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
+ await p.goto('http://127.0.0.1:8756/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=13';i++){
   await p.waitForTimeout(5000);
-  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v13='+i);
+  await p.goto('http://127.0.0.1:8756/nexus/windows/?v13='+i);
   await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  }
  const cg=readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1);
@@ -75,7 +75,7 @@ try{
  assert.ok(bounds.width>1300&&bounds.height>700);
  await p.evaluate(()=>document.exitFullscreen());
  await p.setViewportSize({width:1024,height:800});
- for(let i=1;i<=79;i++){
+ for(let i=1;i<=109;i++){
   await p.waitForTimeout(5000);
   if(i===1){
  await p.locator('#log-panel summary').click();
@@ -86,7 +86,7 @@ try{
   console.log('TIME',i*5,await status(),counts);
   if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
-  if([24,36,47,57,68,79].includes(i)){
+  if([24,40,60,80,97,109].includes(i)){
    console.log('EVENTS',readFileSync('/sys/fs/cgroup'+cg+'/memory.events','utf8'));
    console.log('PLAYER',await Promise.race([p.frames()[1].evaluate(()=>window.playerLog()).catch(e=>e.message.slice(0,130)),p.waitForTimeout(1500)]));
    const b=await p.locator('#canvas iframe').boundingBox();

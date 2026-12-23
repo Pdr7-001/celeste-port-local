@@ -6,20 +6,28 @@ permissions:
   contents: read
 jobs:
   pages-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        cap: [6.5,8]
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 19
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 382a8162863fa182814691e556e2741b5cf39446
+          path: site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
           curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
-          python3 - <<'PY'
-          import tarfile,os,re
-          with tarfile.open(os.environ['RUNNER_TEMP']+'/wine.tar') as tf:
-              for f in tf:
-                  if not f.name.endswith(('.js','.mjs')): continue
-                  s=tf.extractfile(f).read().decode()
-                  if 'the GL device did not answer' in s:
-                      print('BRIDGE',f.name)
-                      for p in re.finditer('30000|30_000|3e4|the GL device did not answer',s):
-                          print('ANCHOR',s[p.start()-75:p.end()+55].replace(chr(10),' '))
-          PY
+          python3 nexus/windows/prepare-runtime.py "$RUNNER_TEMP/wine.tar" site/nexus/windows/runtime
+          python3 -m http.server 8756 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/server.log" 2>&1 &
+          free -m
+          runner_user="$(id -un)"
+          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env CAP=${{ matrix.cap }} timeout 700 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
