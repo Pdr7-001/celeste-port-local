@@ -150,7 +150,7 @@ async function launchFrame(options){
  resizeObserver=new ResizeObserver(([entry])=>fit(entry.contentRect.width,entry.contentRect.height));
  resizeObserver.observe(options.container);
  fit(options.container.clientWidth,options.container.clientHeight);
- frame.src='./session.html?v=15';
+ frame.src='./session.html?v=17';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};
@@ -308,7 +308,7 @@ async function play(retry=false,disk=null){
  const quality=$('quality').value;
  if(isMiSide(game)&&memoryGiB<=6.5)appendLog('[NEXUS] MiSide • compatibilidade Unity • 2 CPUs virtuais • renderização direta.');
  const chosenRes=resolveResolution(game,{quality,memoryGiB,softwareGpu});
- appendLog(disk?.reason?'[NEXUS] Disco paginado fora do kernel ('+disk.reason+'), cache de 64 MiB.':disk?'[NEXUS] Disco temporário local (OPFS), cache de 64 MiB.':'[NEXUS] Disco em memória.');
+ appendLog(disk?.reason?'[NEXUS] Disco paginado fora do kernel ('+disk.reason+'), cache de 64 MiB.':disk?'[NEXUS] Disco temporário local (OPFS), cache de 16 MiB.':'[NEXUS] Disco em memória.');
  appendLog(`[NEXUS] Limite de memória do Wine: ${memoryGiB} GiB • Resolução: ${chosenRes.w}×${chosenRes.h}${softwareGpu?' (GPU software)':''}.`);
  let memoryFailed=false,guestFailure=false,lastUpdate=-Infinity,phase='';
  function stopBlockedGuest(){
