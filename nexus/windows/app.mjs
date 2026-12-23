@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,usesCompactProfile,profilesFor,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=13';
+import {startGame,measurePresentation,usesCompactProfile,profilesFor,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=14';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -177,7 +177,7 @@ async function boot(){
 
  try{
   const saved=localStorage.getItem('nexus-windows-quality');
-  if(['auto','fast','sharp'].includes(saved))$('quality').value=saved;
+  if(['auto','low','fast','sharp'].includes(saved))$('quality').value=saved;
  }catch{}
  $('quality').onchange=()=>{try{localStorage.setItem('nexus-windows-quality',$('quality').value);}catch{}};
  $('extended-label').hidden=!compactHost;
@@ -257,11 +257,15 @@ async function shutdownSession(s){
 
 function startWatch(id){
  clearTimers();
- let sampling=false;
+ let sampling=false,sample=null,changedAt=performance.now();
  watchTimer=setInterval(async()=>{
   if(id!==runId)return;
   updateElapsed();
-  if(!handle||sampling||document.hidden)return;
+  if(!handle||crash)return;
+  if(document.hidden){sample=null;changedAt=performance.now();return;}
+  const stale=Math.floor((performance.now()-changedAt)/1000);
+  if(lastFrames&&stale>=8)say('Sem novos quadros há '+stale+' s. Aguardando o jogo…');
+  if(sampling)return;
   sampling=true;
   try{
    const d=await handle.describe({pixels:false});
@@ -270,12 +274,17 @@ function startWatch(id){
    const list=Array.isArray(d?.list)?d.list:[];
    if(frames>0&&list.length>0){
     if(!lastFrames)setOverlay({visible:false});
-    if(!crash&&frames!==lastFrames){
+    const now=performance.now();
+    const previous=sample;
+    sample=measurePresentation(previous,d.gl,now);
+    const changed=sample?sample.count!==previous?.count:frames!==lastFrames;
+    if(changed)changedAt=now;
+    if(changed||stale<8){
      lastFrames=frames;
      const win=list.find(w=>String(w).includes('"')&&!String(w).endsWith('""'))||list[0];
      const match=/"([^"]+)"/.exec(String(win));
      const label=match?match[1]:game?.entry||'Jogo';
-     say(`Em execução • ${label} • ${frames} quadros • ${fmtTime((performance.now()-startAt)/1000)}`);
+     say(`Em execução • ${label} • ${sample?.fps==null?frames+" quadros do compositor":sample.fps+" FPS apresentados"} • ${fmtTime((performance.now()-startAt)/1000)}`);
     }
    }
   }catch{

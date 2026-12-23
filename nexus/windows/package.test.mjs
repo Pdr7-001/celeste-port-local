@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectWindowsEntries,prepareWindows,peMachine} from './package.mjs';
-import {launchOptions,startGame,usesCompactProfile,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs';
+import {launchOptions,startGame,measurePresentation,usesCompactProfile,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs';
 const names=['Outer/Foo.exe','Outer/UnityPlayer.dll','Outer/Foo_Data/level0','Outer/GameAssembly.dll','Outer/Data/empty','Outer/UnityCrashHandler64.exe'];
 const list=names.map(name=>({name,size:10}));
 function pe(machine=0x8664){const buf=new ArrayBuffer(128),d=new DataView(buf);d.setUint16(0,0x5a4d,true);d.setUint32(60,64,true);d.setUint32(64,0x4550,true);d.setUint16(68,machine,true);d.setUint16(84,2,true);d.setUint16(88,machine===0x8664?0x20b:0x10b,true);return new Blob([buf]);}
@@ -120,3 +120,30 @@ test('Android and macOS are not Linux desktop',()=>{
  assert.equal(usesCompactProfile('Linux armv8l','Android 14'),false);
  assert.equal(usesCompactProfile('MacIntel'),false);
 });
+
+test('GL counters exclude desktop redraws and unused swaps',()=>{
+ const a=measurePresentation(null,'presented=50 produced=100',1000);
+ assert.equal(a.fps,null);
+ const b=measurePresentation(a,'presented=65 produced=240',2500);
+ assert.equal(b.fps,10);
+ assert.equal(measurePresentation(b,'presented=65 produced=400',3500).fps,0);
+ assert.equal(measurePresentation(b,'presented=1',3500).fps,null);
+ assert.equal(measurePresentation(b,'presented=104',12000).fps,null);
+});
+test('missing GL samples do not create numbers',()=>{
+ for(const gl of [undefined,null,'','produced=1','presented=42x','unpresented=33']){
+  assert.equal(measurePresentation(null,gl,2000),null);
+ }
+});
+
+for(const quality of ['auto','low','fast','sharp']){
+ test('MiSide '+quality,()=>{
+  const opt=launchOptions({entry:'MiSide.exe',files:{}},{},{memoryGiB:6.5,quality});
+  const low=quality==='auto'||quality==='low';
+  assert.equal(opt.size.w,low?480:quality==='sharp'?960:640);
+  assert.equal(opt.debug.cpus,low?'2':'1');
+  assert.equal(opt.args.includes('-disable-gpu-skinning'),true);
+  assert.equal(opt.args.includes('-force-gfx-direct'),true);
+  assert.ok(opt.args.includes('-systemallocator'));
+ });
+}
