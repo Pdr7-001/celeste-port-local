@@ -14,9 +14,9 @@ const status=()=>p.locator('#status').textContent();
 try{
  const denied=false;
 
- await p.goto('http://127.0.0.1:8756/nexus/windows/?v=17',{waitUntil:'domcontentloaded'});
+ await p.goto('http://127.0.0.1:8756/nexus/windows/?v=18',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
- for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=17';i++){
+ for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=18';i++){
   await p.waitForTimeout(5000);
   await p.goto('http://127.0.0.1:8756/nexus/windows/?v17='+i);
   await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
@@ -28,7 +28,7 @@ try{
  console.log('LINUX',await p.evaluate(async()=>[navigator.platform,(await navigator.gpu?.requestAdapter())?.info?.description]));
  assert.match(await p.evaluate(()=>navigator.platform),/^Linux/);
  await p.locator('#archive').setInputFiles(process.argv[2]);
- assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=17');
+ assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=18');
 
  await p.locator('#quality:enabled').waitFor({timeout:90000});
  assert.equal(await p.locator('#quality').inputValue(),'auto');
@@ -67,7 +67,7 @@ try{
  await p.locator('#log-panel summary').click();
  await p.waitForTimeout(400);
  console.log('MOUNT',(await p.locator('#log-output').textContent()).slice(0,490));
- assert.match(await p.locator('#log-output').textContent(),denied?/Disco paginado.*SecurityError/:/OPFS[\s\S]*Wine: 6\.5 GiB/);
+ assert.match(await p.locator('#log-output').textContent(),denied?/Disco paginado.*SecurityError/:/OPFS[\s\S]*Wine: (5|6|6\.5) GiB/);
  await p.locator('#log-panel summary').click();
  }
   console.log('TIME',i*5,await status(),counts);

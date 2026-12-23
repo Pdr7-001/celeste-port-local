@@ -9,14 +9,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [17,18]
+        ver: ['5','6','6.5']
     runs-on: ubuntu-latest
     timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: e176bfc921688acd4390a3138bcc9ff01a4a5145
+          ref: 28717c251deb7ed551d4f7c18ab0df1b84e26d4f
           path: site
       - uses: actions/setup-node@v4
         with:
@@ -25,13 +25,10 @@ jobs:
           npm install --no-save playwright jpeg-js
           npx playwright install chromium
           timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
-          if [ "${{ matrix.ver }}" = 17 ]; then
+          sed -i "s/return \[6.5,6\]/return [${{ matrix.ver }}]/g;s/const w64Top={6:/const w64Top={5:'0x140000000',6:/" site/nexus/windows/adapter.mjs
             curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
             python3 site/nexus/windows/prepare-runtime.py "$RUNNER_TEMP/wine.tar" site/nexus/windows/runtime
             python3 -m http.server 8756 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/server.log" 2>&1 &
-          else
-            sed -i 's/v=17/v=18/g;s|http://127.0.0.1:8756|https://pdr7-001.github.io/celeste-port-local|g' nexus/windows/tests/pages.mjs
-          fi
           free -m
           runner_user="$(id -un)"
           sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- timeout 600 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
