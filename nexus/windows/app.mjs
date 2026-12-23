@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,measurePresentation,usesCompactProfile,profilesFor,isSoftwareAdapter,resolveResolution,QUALITY_MODES,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=15';
+import {startGame,isMiSide,measurePresentation,usesCompactProfile,profilesFor,isSoftwareAdapter,resolveResolution,QUALITY_MODES,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=16';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -138,7 +138,7 @@ function describeProgress(p){
 async function launchFrame(options){
  const frame=document.createElement('iframe');
  frame.title=game.entry;
- frame.allow='fullscreen; autoplay; pointer-lock';
+ frame.allow='fullscreen; autoplay';
  // Resize the displayed iframe only. Keep Unity and the compositor at one resolution.
  const {w,h}=options.size;
  activeSize={w,h};
@@ -299,13 +299,14 @@ async function play(retry=false,disk=null){
  if(busy||!game)return;
  if(!retry){
   profile=0;
-  memoryProfiles=profilesFor(compactHost,$('extended').checked,softwareGpu?0:(navigator.deviceMemory||0));
+  memoryProfiles=profilesFor(compactHost,$('extended').checked,softwareGpu?0:(navigator.deviceMemory||0),game);
  }
  const id=++runId;
  busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
  $('log-output').textContent='';$('log-count').textContent='0';
  const memoryGiB=memoryProfiles[profile];
  const quality=$('quality').value;
+ if(isMiSide(game)&&memoryGiB<=6.5)appendLog('[NEXUS] MiSide • compatibilidade Unity • 2 CPUs virtuais • renderização direta.');
  const chosenRes=resolveResolution(game,{quality,memoryGiB,softwareGpu});
  appendLog(disk?.reason?'[NEXUS] Disco paginado fora do kernel ('+disk.reason+'), cache de 64 MiB.':disk?'[NEXUS] Disco temporário local (OPFS), cache de 64 MiB.':'[NEXUS] Disco em memória.');
  appendLog(`[NEXUS] Limite de memória do Wine: ${memoryGiB} GiB • Resolução: ${chosenRes.w}×${chosenRes.h}${softwareGpu?' (GPU software)':''}.`);

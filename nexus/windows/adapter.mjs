@@ -4,7 +4,13 @@ export function usesCompactProfile(platform,userAgent=''){
  return /^Win/i.test(platform)||(/^Linux/i.test(platform)&&!/Android/i.test(userAgent));
 }
 
-export function profilesFor(compact,extended,deviceMemoryGiB=0){
+export function isMiSide(game){
+ return /^miside(?:[ _-]?demo)?\.exe$/i.test(String(game?.entry||''));
+}
+
+export function profilesFor(compact,extended,deviceMemoryGiB=0,game){
+ // Device Memory reports a bucket, not the Windows commit budget available to Wine.
+ if(isMiSide(game)&&!extended)return [6.5,6];
  if(!compact)return [15,12,10,8];
  if(extended)return [15,12,10,8,7];
  if(Number(deviceMemoryGiB)>=8)return [8,7,6.5,6];
@@ -26,7 +32,8 @@ export function resolveResolution(game,events={}){
  if(q==='sharp')return {w:960,h:540,lowQuality:false};
  if(q==='hd')return {w:1280,h:720,lowQuality:false};
  const mem=Number(events.memoryGiB)||15;
- const isMiside=/^miside(?:demo)?\.exe$/i.test(String(game?.entry||''));
+ const isMiside=isMiSide(game);
+ if(isMiside&&mem<=6.5)return {w:480,h:270,lowQuality:true};
  if(events.softwareGpu){
   const w=mem<=7&&isMiside?480:640;
   return {w,h:Math.round(w*9/16),lowQuality:w<=480};
@@ -38,6 +45,7 @@ export function resolveResolution(game,events={}){
 export function launchOptions(game,container,events={}){
  const mem=Number(events.memoryGiB)||15;
  const {w,h,lowQuality}=resolveResolution(game,events);
+ const compatible=isMiSide(game)&&mem<=6.5;
  const hostCpus=Number(events.hostCpus)||0;
  const constrained=Boolean(events.softwareGpu)||mem<7;
  const cpuCount=constrained?2:Math.min(4,Math.max(2,hostCpus||(mem>=8?4:2)));
@@ -49,7 +57,7 @@ export function launchOptions(game,container,events={}){
   '-job-worker-count',jobWorkers,
   ...(threadedGfx?[]:['-force-gfx-direct','-force-d3d11-singlethreaded']),
   '-force-feature-level-10-1',
-  '-popupwindow',
+  ...(compatible?['-disable-gpu-skinning']:['-popupwindow']),
   '-screen-fullscreen','0',
   '-screen-width',String(w),
   '-screen-height',String(h),
@@ -63,7 +71,7 @@ export function launchOptions(game,container,events={}){
   nexusFiles:game.files,nexusEntry:game.entry,
   args,
   env:['WINEGEX_NO_DESKTOP=winewayland.drv','GEX_W64_TOP='+w64Top],
-  debug:{cpus:String(cpuCount),inlinedispatch:'1',t1fold:'1'},
+  debug:compatible?{cpus:'2'}:{cpus:String(cpuCount),inlinedispatch:'1',t1fold:'1'},
   restAhead:Boolean(events.restAhead),
   onProgress:events.progress,onCrash:events.crash,onNotice:events.notice,onLog:events.log
  };

@@ -138,7 +138,7 @@ test('missing GL samples do not create numbers',()=>{
  }
 });
 
-test('MiSide optimizations: GPU skinning enabled, buffer_storage disabled, multi-CPU threaded gfx on hardware GPU',()=>{
+test('MiSide extended profile retains v15 graphics and CPU settings',()=>{
  const opt=launchOptions({entry:'MiSide.exe',files:{}},{},{memoryGiB:8,quality:'auto',hostCpus:8,softwareGpu:false});
  assert.deepEqual(opt.size,{w:960,h:540});
  assert.equal(opt.debug.cpus,'4');
@@ -150,4 +150,36 @@ test('MiSide optimizations: GPU skinning enabled, buffer_storage disabled, multi
  assert.equal(opt.args[opt.args.indexOf('-job-worker-count')+1],'2');
  assert.equal(opt.args.includes('-popupwindow'),true);
  assert.equal(opt.args.includes('-screen-quality'),false);
+});
+
+for(const entry of ['MiSide.exe','MISIDEDEMO.EXE','MiSide Demo.exe']){
+ for(const softwareGpu of [false,true]){
+  test(entry+' Unity compatibility on '+(softwareGpu?'software':'hardware'),()=>{
+   const game={entry,files:{}};
+   const profiles=profilesFor(true,false,8,game);
+   assert.deepEqual(profiles,[6.5,6]);
+   for(const memoryGiB of profiles){
+    const o=launchOptions(game,{},{memoryGiB,hostCpus:12,quality:'auto',softwareGpu});
+    assert.deepEqual(o.debug,{cpus:'2'});
+    assert.equal(o.args[o.args.indexOf('-job-worker-count')+1],'1');
+    assert.deepEqual(o.size,{w:480,h:270});
+    assert.equal(o.args.includes('-popupwindow'),false);
+    for(const flag of ['-force-gfx-direct','-force-d3d11-singlethreaded','-systemallocator','-disable-gpu-skinning','-screen-quality'])assert.ok(o.args.includes(flag));
+   }
+  });
+ }
+}
+test('MiSide compatibility respects manual resolution and explicit extended memory',()=>{
+ const game={entry:'MiSide.exe',files:{}};
+ assert.equal(profilesFor(true,true,8,game)[0],15);
+ assert.deepEqual(launchOptions(game,{},{memoryGiB:6.5,quality:'hd'}).size,{w:1280,h:720});
+});
+test('v15 defaults remain intact for other Unity games',()=>{
+ const game={entry:'Other.exe',files:{}};
+ const [memoryGiB]=profilesFor(true,false,8,game);
+ assert.equal(memoryGiB,8);
+ const o=launchOptions(game,{},{memoryGiB,hostCpus:8});
+ assert.equal(o.debug.cpus,'4');
+ assert.equal(o.debug.t1fold,'1');
+ assert.deepEqual(o.size,{w:960,h:540});
 });

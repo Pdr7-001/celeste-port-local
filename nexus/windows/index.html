@@ -6,7 +6,7 @@
 <title>NEXUS • Windows</title>
 <link rel="stylesheet" href="../app.css">
 <link rel="stylesheet" href="style.css?v=15">
-<script type="module" src="app.mjs?v=15"></script>
+<script type="module" src="app.mjs?v=16"></script>
 </head>
 <body>
 <main>
@@ -32,9 +32,9 @@
 </select></label>
 <label class="toggle"><input type="checkbox" id="prefetch" disabled> Pré-carregar runtime em paralelo</label>
 </div>
-<div id="extended-label" hidden><label class="toggle"><input type="checkbox" id="extended" disabled> Permitir até 15 GiB de endereçamento no Wine (recomendado em PCs com 16 GB+ de RAM)</label></div>
+<div id="extended-label" hidden><label class="toggle"><input type="checkbox" id="extended" disabled> Permitir até 15 GiB de endereçamento no Wine (experimental, pode travar a aba)</label></div>
 <p id="status" role="status">Verificando runtime...</p>
-<small>Runtime otimizado (WebAssembly memory64 + WebGPU multi-thread + GPU skinning). Requer Chromium 133+ (Chrome/Edge) com aceleração de hardware ativada.</small>
+<small>No MiSide, o modo automático prioriza a compatibilidade com a Unity. Requer Chromium 133+ (Chrome/Edge) com aceleração de hardware ativada.</small>
 </section>
 <section id="stage" hidden>
 <div class="actions stage-actions">
