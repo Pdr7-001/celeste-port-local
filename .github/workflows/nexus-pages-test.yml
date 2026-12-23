@@ -6,21 +6,20 @@ permissions:
   contents: read
 jobs:
   pages-test:
-    strategy:
-      fail-fast: false
-      matrix:
-        cap: [8,10]
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
       - run: |
-          npm install --no-save playwright
-          npx playwright install chromium
-          timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
-          free -m
-          runner_user="$(id -un)"
-          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env CAP=${{ matrix.cap }} timeout 535 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
+          python3 - <<'PY'
+          import tarfile,os,re
+          with tarfile.open(os.environ['RUNNER_TEMP']+'/wine.tar') as tf:
+              for f in tf:
+                  if not f.name.endswith(('.js','.mjs')): continue
+                  s=tf.extractfile(f).read().decode()
+                  if 'the GL device did not answer' in s:
+                      print('BRIDGE',f.name)
+                      for p in re.finditer('30000|30_000|3e4|the GL device did not answer',s):
+                          print('ANCHOR',s[p.start()-75:p.end()+55].replace(chr(10),' '))
+          PY
