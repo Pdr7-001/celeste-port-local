@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=vulkan','--enable-features=Vulkan','--disable-vulkan-surface','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
+const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:{width:1024,height:800}});
 const p=await context.newPage();
 p.on('console',m=>{if(m.type()==='error'||m.text().startsWith('WINE')||m.type()==='warning'&&!m.text().includes('[mesa-gl]'))console.log('WARN',m.text().slice(0,170))});
@@ -75,7 +75,7 @@ try{
  assert.ok(bounds.width>1300&&bounds.height>700);
  await p.evaluate(()=>document.exitFullscreen());
  await p.setViewportSize({width:1024,height:800});
- for(let i=1;i<=94;i++){
+ for(let i=1;i<=87;i++){
   await p.waitForTimeout(5000);
   if(i===1){
  await p.locator('#log-panel summary').click();
@@ -86,14 +86,14 @@ try{
   console.log('TIME',i*5,await status(),counts);
   if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
-  if([24,40,60,80,94].includes(i)){
+  if([24,37,43,50,65,76,87].includes(i)){
    console.log('EVENTS',readFileSync('/sys/fs/cgroup'+cg+'/memory.events','utf8'));
    console.log('PLAYER',await Promise.race([p.frames()[1].evaluate(()=>window.playerLog()).catch(e=>e.message.slice(0,130)),p.waitForTimeout(1500)]));
    const b=await p.locator('#canvas iframe').boundingBox();
    console.log('RECT',b);
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i===60){
+   if(i===37||i===43){
     await p.mouse.move(b.x+b.width*.21,b.y+b.height*.39,{steps:8});
     await p.waitForTimeout(600);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
    }
