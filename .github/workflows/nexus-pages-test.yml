@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   pages-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        cap: [8,10]
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
@@ -19,4 +23,4 @@ jobs:
           timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
           free -m
           runner_user="$(id -un)"
-          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- timeout 535 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
+          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env CAP=${{ matrix.cap }} timeout 535 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"

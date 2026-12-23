@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:{width:1024,height:800}});
 const p=await context.newPage();
-p.on('console',m=>{if(m.type()==='warning'&&!m.text().includes('[mesa-gl]'))console.log('WARN',m.text().slice(0,170))});
+p.on('console',m=>{if(m.text().startsWith('WINE')||m.type()==='error'||m.type()==='warning'&&!m.text().includes('[mesa-gl]'))console.log('WARN',m.text().slice(0,170))});
 p.on('pageerror',e=>console.error(String(e).slice(0,300)));
 p.on('requestfailed',r=>console.log('FAIL',r.url().split('?')[0],r.failure().errorText));
 let counts={};
@@ -12,6 +12,23 @@ p.on('response',r=>{counts[r.status()]=(counts[r.status()]||0)+1;if(r.status()>=
 const status=()=>p.locator('#status').textContent();
 try{
  const denied=false;
+ await p.addInitScript(cap=>{
+ if(self===top)return;
+ Object.defineProperty(window,'startSession',{configurable:true,set(fn){
+ Object.defineProperty(window,'startSession',{value:async opts=>{
+ const idx=opts.env.findIndex(e=>e.startsWith('GEX_W64_TOP='));
+ opts.env[idx]='GEX_W64_TOP=0x'+(cap*2**30).toString(16);
+ opts.debug.cpus='2';
+ console.log('WINE',opts.env[idx],opts.debug.cpus);
+ const h=await fn(opts);
+ window.playerLog=async()=>{
+ const prefix=h.launch.env.find(s=>s.startsWith('WINEPREFIX=')).slice(11);
+ return new TextDecoder().decode(await h.filesystem.readFile(prefix+'/drive_c/Nexus/game/nexus-player.log')).slice(-850);
+ };
+ return h;
+ }});
+ }});
+ },Number(process.env.CAP));
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=13';i++){
@@ -69,12 +86,14 @@ try{
   console.log('TIME',i*5,await status(),counts);
   if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
-  if([28,42,58,69,79].includes(i)){
+  if([24,36,47,57,68,79].includes(i)){
+   console.log('EVENTS',readFileSync('/sys/fs/cgroup'+cg+'/memory.events','utf8'));
+   console.log('PLAYER',await Promise.race([p.frames()[1].evaluate(()=>window.playerLog()).catch(e=>e.message.slice(0,130)),p.waitForTimeout(1500)]));
    const b=await p.locator('#canvas iframe').boundingBox();
    console.log('RECT',b);
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i===28){
+   if(i===24){
     await p.mouse.move(b.x+b.width*.5,b.y+b.height*.968,{steps:10});
     await p.waitForTimeout(600);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
    }
@@ -95,4 +114,4 @@ try{
  console.log('AFTER',await status(),await diskSize());
  await p.waitForFunction(async()=>!(await navigator.locks.query()).held.some(l=>l.name==='nexus-windows-runtime'),null,{timeout:10000});
  assert.equal(await diskSize(),0); console.log('RELEASE verified');
-}finally{console.log(await status(),(await p.locator('#log-output').textContent()).slice(-1500));await browser.close()}
+}finally{console.log('END_EVENTS',readFileSync('/sys/fs/cgroup'+readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1)+'/memory.events','utf8'));console.log(await status(),(await p.locator('#log-output').textContent()).slice(-1500));await browser.close()}
