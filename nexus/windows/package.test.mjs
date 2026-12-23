@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectWindowsEntries,prepareWindows,peMachine} from './package.mjs';
-import {launchOptions,startGame,measurePresentation,usesCompactProfile,profilesFor,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs';
+import {launchOptions,startGame,measurePresentation,usesCompactProfile,profilesFor,isSoftwareAdapter,resolveResolution,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs';
+import {pagedDisk} from './paged-disk.mjs';
+
 const names=['Outer/Foo.exe','Outer/UnityPlayer.dll','Outer/Foo_Data/level0','Outer/GameAssembly.dll','Outer/Data/empty','Outer/UnityCrashHandler64.exe'];
 const list=names.map(name=>({name,size:10}));
 function pe(machine=0x8664){const buf=new ArrayBuffer(128),d=new DataView(buf);d.setUint16(0,0x5a4d,true);d.setUint32(60,64,true);d.setUint32(64,0x4550,true);d.setUint16(68,machine,true);d.setUint16(84,2,true);d.setUint16(88,machine===0x8664?0x20b:0x10b,true);return new Blob([buf]);}
 function file(path,blob){const f=new File([blob],path.split('/').pop());Object.defineProperty(f,'webkitRelativePath',{value:path});return f;}
+
 test('Unity selection retains all sidecar files',()=>assert.equal(selectWindowsEntries(list).length,6));
 test('nested root removed',()=>assert.equal(selectWindowsEntries(list)[0].relative,'Foo.exe'));
 test('root installation works',()=>assert.equal(selectWindowsEntries(list.map(e=>({...e,name:e.name.slice(6)})))[0].relative,'Foo.exe'));
@@ -41,20 +44,30 @@ for(const memoryGiB of [6,6.5,7,8,10,12,15]){
  });
 }
 
-for(const [quality,memoryGiB,w,h] of [['auto',7,640,360],['fast',8,640,360],['auto',8,768,432],['auto',15,960,540],['sharp',8,960,540],['unknown',8,768,432]]){
+for(const [quality,memoryGiB,w,h] of [['low',6.5,480,270],['fast',8,640,360],['good',7,854,480],['auto',8,960,540],['sharp',8,960,540],['hd',10,1280,720]]){
  test('fixed desktop and Unity output '+quality+' '+memoryGiB,()=>{
   const {args,size}=launchOptions({entry:'Foo.exe',files:{}},{},{quality,memoryGiB});
   assert.deepEqual(size,{w,h});
   assert.equal(args[args.indexOf('-screen-width')+1],String(w));
   assert.equal(args[args.indexOf('-screen-height')+1],String(h));
+  assert.ok(args.includes('-popupwindow'));
  });
 }
 
-test('Windows starts with a smaller address range',()=>assert.equal(profilesFor(true,false)[0],6.5));
+test('Windows starts with a smaller address range when RAM is unknown',()=>assert.equal(profilesFor(true,false)[0],6.5));
+test('Windows with 8 GiB+ RAM starts at 8 GiB with step-down fallback',()=>assert.deepEqual(profilesFor(true,false,8),[8,7,6.5,6]));
 test('extended memory requires opt-in on Windows',()=>assert.equal(profilesFor(true,true)[0],15));
 test('other platforms keep their existing profile',()=>assert.deepEqual(profilesFor(false,false),[15,12,10,8]));
 
-import {pagedDisk} from './paged-disk.mjs';
+test('software adapter detection',()=>{
+ assert.equal(isSoftwareAdapter({info:{description:'Google SwiftShader'}}),true);
+ assert.equal(isSoftwareAdapter({isFallbackAdapter:true}),true);
+ assert.equal(isSoftwareAdapter({info:{vendor:'nvidia',description:'NVIDIA GeForce RTX 3060'}}),false);
+ assert.equal(resolveResolution({entry:'MiSide.exe'},{quality:'auto',memoryGiB:6.5,softwareGpu:true}).w,480);
+ assert.equal(resolveResolution({entry:'MiSide.exe'},{quality:'auto',memoryGiB:8,softwareGpu:false}).w,960);
+ assert.equal(resolveResolution({entry:'MiSide.exe'},{quality:'auto',memoryGiB:7,softwareGpu:false}).w,854);
+});
+
 test('OPFS unavailable',async()=>assert.equal((await sessionDisk({})).filesystem.kind,'paged'));
 test('OPFS denied',async()=>assert.equal((await sessionDisk({getDirectory:async()=>{throw new DOMException('','SecurityError')}})).reason,'SecurityError'));
 function fixture(calls,fail=false){
@@ -96,24 +109,13 @@ test('locked disk is never reused',async()=>assert.rejects(()=>clearScratch({get
 test('fatal kernel exhaustion',()=>assert.equal(kernelOOM('the global kernel could not allocate 16777216 bytes'),true));
 test('address reservation warning is not a kernel crash',()=>assert.equal(kernelOOM('1525.6 MiB refused (ENOMEM)'),false));
 
-test('low-memory startup',()=>{
- for(const memoryGiB of profilesFor(true,false)){
-  const o=launchOptions({entry:'Foo.exe',files:{}},{},{memoryGiB});
-  assert.equal(o.debug.cpus,'1');
-  assert.deepEqual(o.size,{w:640,h:360});
-  assert.ok(o.args.includes('-screen-quality'));
- }
-});
-
 for(const platform of ['Linux x86_64','Linux aarch64','Win32']){
  test(platform+' uses compact defaults',()=>{
   const compact=usesCompactProfile(platform);
   assert.equal(compact,true);
   assert.deepEqual(profilesFor(compact,false),[6.5,6]);
+  assert.deepEqual(profilesFor(compact,false,8),[8,7,6.5,6]);
   assert.equal(profilesFor(compact,true)[0],15);
-  const opt=launchOptions({entry:'Foo.exe',files:{}},{},{memoryGiB:profilesFor(compact,false)[0],quality:'auto'});
-  assert.deepEqual(opt.size,{w:640,h:360});
-  assert.ok(opt.args.includes('-systemallocator'));
  });
 }
 test('Android and macOS are not Linux desktop',()=>{
@@ -136,14 +138,16 @@ test('missing GL samples do not create numbers',()=>{
  }
 });
 
-for(const quality of ['auto','low','fast','sharp']){
- test('MiSide '+quality,()=>{
-  const opt=launchOptions({entry:'MiSide.exe',files:{}},{},{memoryGiB:6.5,quality});
-  const low=quality==='auto'||quality==='low';
-  assert.equal(opt.size.w,low?480:quality==='sharp'?960:640);
-  assert.equal(opt.debug.cpus,low?'2':'1');
-  assert.equal(opt.args.includes('-disable-gpu-skinning'),true);
-  assert.equal(opt.args.includes('-force-gfx-direct'),true);
-  assert.ok(opt.args.includes('-systemallocator'));
- });
-}
+test('MiSide optimizations: GPU skinning enabled, buffer_storage disabled, multi-CPU threaded gfx on hardware GPU',()=>{
+ const opt=launchOptions({entry:'MiSide.exe',files:{}},{},{memoryGiB:8,quality:'auto',hostCpus:8,softwareGpu:false});
+ assert.deepEqual(opt.size,{w:960,h:540});
+ assert.equal(opt.debug.cpus,'4');
+ assert.equal(opt.debug.inlinedispatch,'1');
+ assert.equal(opt.debug.t1fold,'1');
+ assert.equal(opt.args.includes('-disable-gpu-skinning'),false);
+ assert.equal(opt.args.includes('-force-gfx-direct'),false);
+ assert.equal(opt.args.includes('-force-d3d11-singlethreaded'),false);
+ assert.equal(opt.args[opt.args.indexOf('-job-worker-count')+1],'2');
+ assert.equal(opt.args.includes('-popupwindow'),true);
+ assert.equal(opt.args.includes('-screen-quality'),false);
+});

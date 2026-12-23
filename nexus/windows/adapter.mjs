@@ -1,24 +1,74 @@
+export const QUALITY_MODES=Object.freeze(['auto','low','fast','good','sharp','hd']);
+
 export function usesCompactProfile(platform,userAgent=''){
  return /^Win/i.test(platform)||(/^Linux/i.test(platform)&&!/Android/i.test(userAgent));
 }
-export function profilesFor(compact,extended){
+
+export function profilesFor(compact,extended,deviceMemoryGiB=0){
  if(!compact)return [15,12,10,8];
  if(extended)return [15,12,10,8,7];
+ if(Number(deviceMemoryGiB)>=8)return [8,7,6.5,6];
  return [6.5,6];
 }
+
+export function isSoftwareAdapter(adapter){
+ if(!adapter)return false;
+ if(adapter.isFallbackAdapter||adapter.info?.isFallbackAdapter)return true;
+ const desc=[adapter.info?.vendor,adapter.info?.architecture,adapter.info?.device,adapter.info?.description].filter(Boolean).join(' ');
+ return /swiftshader|llvmpipe|lavapipe|software|basic render|warp/i.test(desc);
+}
+
+export function resolveResolution(game,events={}){
+ const q=events.quality||'auto';
+ if(q==='low')return {w:480,h:270,lowQuality:true};
+ if(q==='fast')return {w:640,h:360,lowQuality:false};
+ if(q==='good')return {w:854,h:480,lowQuality:false};
+ if(q==='sharp')return {w:960,h:540,lowQuality:false};
+ if(q==='hd')return {w:1280,h:720,lowQuality:false};
+ const mem=Number(events.memoryGiB)||15;
+ const isMiside=/^miside(?:demo)?\.exe$/i.test(String(game?.entry||''));
+ if(events.softwareGpu){
+  const w=mem<=7&&isMiside?480:640;
+  return {w,h:Math.round(w*9/16),lowQuality:w<=480};
+ }
+ const w=mem<=6.5?640:mem<=7?(isMiside?854:640):960;
+ return {w,h:Math.round(w*9/16),lowQuality:false};
+}
+
 export function launchOptions(game,container,events={}){
- const low=events.quality==='low'||((!events.quality||events.quality==='auto')&&events.memoryGiB<=7&&/^miside(?:demo)?\.exe$/i.test(game.entry));
- const w=low?480:events.quality==='fast'?640:events.quality==='sharp'?960:events.memoryGiB<=7?640:events.memoryGiB<=8?768:960;
- const h=w*9/16;
+ const mem=Number(events.memoryGiB)||15;
+ const {w,h,lowQuality}=resolveResolution(game,events);
+ const hostCpus=Number(events.hostCpus)||0;
+ const constrained=Boolean(events.softwareGpu)||mem<7;
+ const cpuCount=constrained?2:Math.min(4,Math.max(2,hostCpus||(mem>=8?4:2)));
+ const threadedGfx=!events.softwareGpu&&mem>=7;
+ const jobWorkers=cpuCount>=4?'2':'1';
+ const reduceTexQuality=lowQuality||(Boolean(events.softwareGpu)&&mem<7);
+ const args=[
+  'C:\\Nexus\\game\\'+game.entry,
+  '-job-worker-count',jobWorkers,
+  ...(threadedGfx?[]:['-force-gfx-direct','-force-d3d11-singlethreaded']),
+  '-force-feature-level-10-1',
+  '-popupwindow',
+  '-screen-fullscreen','0',
+  '-screen-width',String(w),
+  '-screen-height',String(h),
+  '-logFile','C:\\Nexus\\game\\nexus-player.log',
+  ...(mem<=8?['-systemallocator',...(reduceTexQuality?['-screen-quality','0']:[])]:[])
+ ];
+ const w64Top={6:'0x180000000',6.5:'0x1a0000000',7:'0x1c0000000',8:'0x200000000',10:'0x280000000',12:'0x300000000'}[mem]||'0x3c0000000';
  return {
   container,size:{w,h},scale:1,filesystem:events.filesystem??'memory',background:'#000000',
   // The package is injected into the guest before startup, never into a network request.
   nexusFiles:game.files,nexusEntry:game.entry,
-  args:['C:\\Nexus\\game\\'+game.entry,'-job-worker-count','1','-force-gfx-direct','-force-d3d11-singlethreaded','-force-feature-level-10-1','-disable-gpu-skinning','-screen-fullscreen','0','-screen-width',String(w),'-screen-height',String(h),'-logFile','C:\\Nexus\\game\\nexus-player.log',...(events.memoryGiB<=8?['-systemallocator',...(events.memoryGiB<7?['-screen-quality','0']:[])]:[])],
-  env:['WINEGEX_NO_DESKTOP=winewayland.drv','GEX_W64_TOP='+({6:'0x180000000',6.5:'0x1a0000000',7:'0x1c0000000',10:'0x280000000',8:'0x200000000',12:'0x300000000'}[events.memoryGiB]||'0x3c0000000')],debug:{cpus:!low&&events.memoryGiB<7?'1':'2'},restAhead:Boolean(events.restAhead),
+  args,
+  env:['WINEGEX_NO_DESKTOP=winewayland.drv','GEX_W64_TOP='+w64Top],
+  debug:{cpus:String(cpuCount),inlinedispatch:'1',t1fold:'1'},
+  restAhead:Boolean(events.restAhead),
   onProgress:events.progress,onCrash:events.crash,onNotice:events.notice,onLog:events.log
  };
 }
+
 export async function startGame(start,game,container,events){
  if(typeof start!=='function')throw Error('Runtime não instalado.');
  return start(launchOptions(game,container,events));

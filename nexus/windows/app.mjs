@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,measurePresentation,usesCompactProfile,profilesFor,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=14';
+import {startGame,measurePresentation,usesCompactProfile,profilesFor,isSoftwareAdapter,resolveResolution,QUALITY_MODES,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=15';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -9,7 +9,7 @@ const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec));return String(Math.floor
 const fmtMiB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
 
 const compactHost=usesCompactProfile(navigator.platform,navigator.userAgent);
-let memoryProfiles,releaseSession;
+let memoryProfiles,releaseSession,softwareGpu=false,activeSize=null;
 let profile=0;
 const MAX_LOG_LINES=250;
 let game,handle,busy=false,runtime,crash='',runId=0,watchTimer=null,resizeObserver=null,startAt=0,lastFrames=0,logLines=[];
@@ -138,9 +138,10 @@ function describeProgress(p){
 async function launchFrame(options){
  const frame=document.createElement('iframe');
  frame.title=game.entry;
- frame.allow='fullscreen; autoplay';
+ frame.allow='fullscreen; autoplay; pointer-lock';
  // Resize the displayed iframe only. Keep Unity and the compositor at one resolution.
  const {w,h}=options.size;
+ activeSize={w,h};
  frame.width=w;
  frame.height=h;
  const fit=(width,height)=>{
@@ -149,7 +150,7 @@ async function launchFrame(options){
  resizeObserver=new ResizeObserver(([entry])=>fit(entry.contentRect.width,entry.contentRect.height));
  resizeObserver.observe(options.container);
  fit(options.container.clientWidth,options.container.clientHeight);
- frame.src='./session.html?v=12';
+ frame.src='./session.html?v=15';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};
@@ -177,7 +178,7 @@ async function boot(){
 
  try{
   const saved=localStorage.getItem('nexus-windows-quality');
-  if(['auto','low','fast','sharp'].includes(saved))$('quality').value=saved;
+  if(QUALITY_MODES.includes(saved))$('quality').value=saved;
  }catch{}
  $('quality').onchange=()=>{try{localStorage.setItem('nexus-windows-quality',$('quality').value);}catch{}};
  $('extended-label').hidden=!compactHost;
@@ -189,9 +190,9 @@ async function boot(){
  }
 
  if(!navigator.gpu)throw Error('WebGPU indisponível neste navegador. Use Chrome ou Edge recente com aceleração gráfica ativada.');
- const adapter=await navigator.gpu.requestAdapter();
+ const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'})||await navigator.gpu.requestAdapter();
  if(!adapter)throw Error('Nenhum adaptador WebGPU disponível. Verifique se a aceleração de hardware está ativa no navegador.');
-
+ softwareGpu=isSoftwareAdapter(adapter);
 
  const check=await fetch(new URL('runtime/nexus-runtime.json',location.href),{cache:'no-cache'});
  if(!check.ok||!(await check.json()).nexusDirect)throw Error('Pacote gex ainda não montado.');
@@ -245,7 +246,7 @@ async function shutdownSession(s){
  finally{
   clearTimeout(timeout);
   releaseSession?.();releaseSession=null;
-  handle=null;
+  handle=null;activeSize=null;
   $('canvas').replaceChildren();
   setOverlay({visible:false});
   $('stage').hidden=true;
@@ -284,7 +285,8 @@ function startWatch(id){
      const win=list.find(w=>String(w).includes('"')&&!String(w).endsWith('""'))||list[0];
      const match=/"([^"]+)"/.exec(String(win));
      const label=match?match[1]:game?.entry||'Jogo';
-     say(`Em execução • ${label} • ${sample?.fps==null?frames+" quadros do compositor":sample.fps+" FPS apresentados"} • ${fmtTime((performance.now()-startAt)/1000)}`);
+     const res=activeSize?` • ${activeSize.w}×${activeSize.h}`:'';
+     say(`Em execução • ${label}${res} • ${sample?.fps==null?frames+" quadros do compositor":sample.fps+" FPS apresentados"} • ${fmtTime((performance.now()-startAt)/1000)}`);
     }
    }
   }catch{
@@ -297,14 +299,16 @@ async function play(retry=false,disk=null){
  if(busy||!game)return;
  if(!retry){
   profile=0;
-  memoryProfiles=profilesFor(compactHost,$('extended').checked);
+  memoryProfiles=profilesFor(compactHost,$('extended').checked,softwareGpu?0:(navigator.deviceMemory||0));
  }
  const id=++runId;
  busy=true;enable(false);crash='';lastFrames=0;if(!retry)logLines=[];startAt=performance.now();
  $('log-output').textContent='';$('log-count').textContent='0';
  const memoryGiB=memoryProfiles[profile];
+ const quality=$('quality').value;
+ const chosenRes=resolveResolution(game,{quality,memoryGiB,softwareGpu});
  appendLog(disk?.reason?'[NEXUS] Disco paginado fora do kernel ('+disk.reason+'), cache de 64 MiB.':disk?'[NEXUS] Disco temporário local (OPFS), cache de 64 MiB.':'[NEXUS] Disco em memória.');
- appendLog('[NEXUS] Limite de memória do Wine: '+memoryGiB+' GiB. Esse limite não inclui o kernel gex nem o navegador.');
+ appendLog(`[NEXUS] Limite de memória do Wine: ${memoryGiB} GiB • Resolução: ${chosenRes.w}×${chosenRes.h}${softwareGpu?' (GPU software)':''}.`);
  let memoryFailed=false,guestFailure=false,lastUpdate=-Infinity,phase='';
  function stopBlockedGuest(){
   if(id!==runId||lastFrames||crash||!handle)return;
@@ -332,7 +336,8 @@ async function play(retry=false,disk=null){
  startWatch(id);
  try{
   const started=await startGame(runtime,game,$('canvas'),{
-   filesystem:disk?.filesystem,memoryGiB,quality:$('quality').value,
+   filesystem:disk?.filesystem,memoryGiB,quality,softwareGpu,
+   hostCpus:navigator.hardwareConcurrency||2,
    restAhead:Boolean($('prefetch')?.checked),
    progress:p=>{
     if(id!==runId||crash)return;
@@ -437,6 +442,11 @@ $('forget').onclick=async()=>{
 };
 $('stop').onclick=()=>finish('Execução encerrada.');
 $('full').onclick=()=>($('stage-frame')||$('canvas')).requestFullscreen().catch(e=>say(e.message));
+$('lock-mouse').onclick=()=>{
+ const frame=$('canvas')?.querySelector('iframe');
+ frame?.focus({preventScroll:true});
+ frame?.contentWindow?.lockPointer?.();
+};
 $('copy-log').onclick=async()=>{
  try{await navigator.clipboard.writeText(logLines.join('\n')||'Sem logs ainda.');say('Log copiado para a área de transferência.');}
  catch{say('Não foi possível copiar o log automaticamente.');}
