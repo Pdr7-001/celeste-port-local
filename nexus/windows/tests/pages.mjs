@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:{width:1024,height:800}});
 const p=await context.newPage();
 p.on('console',m=>{if(m.type()==='warning'&&!m.text().includes('[mesa-gl]'))console.log('WARN',m.text().slice(0,170))});
@@ -19,6 +19,10 @@ try{
   await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v13='+i);
   await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  }
+ const cg=readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1);
+ const limit=readFileSync('/sys/fs/cgroup'+cg+'/memory.max','utf8').trim();
+ console.log('LIMIT',limit);
+ assert.equal(Number(limit),8*1024**3);
  console.log('LINUX',await p.evaluate(async()=>[navigator.platform,(await navigator.gpu?.requestAdapter())?.info?.description]));
  assert.match(await p.evaluate(()=>navigator.platform),/^Linux/);
  await p.locator('#archive').setInputFiles(process.argv[2]);
@@ -63,7 +67,7 @@ try{
  await p.locator('#log-panel summary').click();
  }
   console.log('TIME',i*5,await status(),counts);
-  if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup/memory.current','utf8'))/1048576))}catch{}
+  if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
   if([28,42,58,69,79].includes(i)){
    const b=await p.locator('#canvas iframe').boundingBox();
