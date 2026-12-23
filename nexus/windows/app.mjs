@@ -150,7 +150,7 @@ async function launchFrame(options){
  resizeObserver=new ResizeObserver(([entry])=>fit(entry.contentRect.width,entry.contentRect.height));
  resizeObserver.observe(options.container);
  fit(options.container.clientWidth,options.container.clientHeight);
- frame.src='./session.html?v=17';
+ frame.src='./session.html?v=18';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};

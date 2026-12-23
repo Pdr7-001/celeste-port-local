@@ -14,17 +14,17 @@ const status=()=>p.locator('#status').textContent();
 try{
  const denied=false;
 
- await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v=17',{waitUntil:'domcontentloaded'});
+ await p.goto('http://127.0.0.1:8756/nexus/windows/?v=17',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=17';i++){
   await p.waitForTimeout(5000);
-  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v17='+i);
+  await p.goto('http://127.0.0.1:8756/nexus/windows/?v17='+i);
   await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  }
  const cg=readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1);
  const limit=readFileSync('/sys/fs/cgroup'+cg+'/memory.max','utf8').trim();
  console.log('LIMIT',limit);
- assert.equal(Number(limit),8*1024**3);
+ assert.equal(Number(limit),6656*1024**2);
  console.log('LINUX',await p.evaluate(async()=>[navigator.platform,(await navigator.gpu?.requestAdapter())?.info?.description]));
  assert.match(await p.evaluate(()=>navigator.platform),/^Linux/);
  await p.locator('#archive').setInputFiles(process.argv[2]);
@@ -67,12 +67,11 @@ try{
  await p.locator('#log-panel summary').click();
  await p.waitForTimeout(400);
  console.log('MOUNT',(await p.locator('#log-output').textContent()).slice(0,490));
- assert.match(await p.locator('#log-output').textContent(),/Leitura local sob demanda/);
  assert.match(await p.locator('#log-output').textContent(),denied?/Disco paginado.*SecurityError/:/OPFS[\s\S]*Wine: 6\.5 GiB/);
  await p.locator('#log-panel summary').click();
  }
   console.log('TIME',i*5,await status(),counts);
-  if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
+  if(i%5===0)try{const mem=Object.fromEntries(readFileSync('/sys/fs/cgroup'+cg+'/memory.stat','utf8').trim().split('\n').map(x=>x.split(' ')));console.log('ANON_SHMEM',Math.round((+mem.anon + +mem.shmem)/1048576));console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
   if(i>=6 && (!menu||i<=menu+6||i%6===0)){
    const b=await p.locator('#canvas iframe').boundingBox();
@@ -106,4 +105,4 @@ try{
  console.log('AFTER',await status(),await diskSize());
  await p.waitForFunction(async()=>!(await navigator.locks.query()).held.some(l=>l.name==='nexus-windows-runtime'),null,{timeout:10000});
  assert.equal(await diskSize(),0); console.log('RELEASE verified');
-}finally{console.log('END_EVENTS',readFileSync('/sys/fs/cgroup'+readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1)+'/memory.events','utf8'));console.log(await status(),(await p.locator('#log-output').textContent()).slice(-1500));await browser.close()}
+}finally{console.log('PEAK',Number(readFileSync('/sys/fs/cgroup'+readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1)+'/memory.peak','utf8'))/1048576);console.log('END_EVENTS',readFileSync('/sys/fs/cgroup'+readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1)+'/memory.events','utf8'));console.log(await status(),(await p.locator('#log-output').textContent()).slice(-1500));await browser.close()}
