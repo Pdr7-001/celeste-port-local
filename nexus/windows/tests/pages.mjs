@@ -17,10 +17,14 @@ try{
  Object.defineProperty(window,'startSession',{configurable:true,set(fn){
  Object.defineProperty(window,'startSession',{value:async opts=>{
  const idx=opts.env.findIndex(e=>e.startsWith('GEX_W64_TOP='));
- opts.env[idx]='GEX_W64_TOP=0x'+(cap*2**30).toString(16);
- if(cap===8)opts.debug.cpus='2';
- console.log('WINE',opts.env[idx],opts.debug.cpus);
+ if(cap!==0){
+ opts.debug.cpus='2';
+ if(cap===1)opts.args=opts.args.filter(a=>!['-force-gfx-direct','-force-d3d11-singlethreaded','-disable-gpu-skinning'].includes(a));
+ if(cap===2)opts.args=opts.args.filter(a=>a!=='-disable-gpu-skinning');
+ }
+  console.log('WINE',opts.env[idx],opts.debug.cpus);
  const h=await fn(opts);
+ window.glReport=async()=>{const d=await h.describe({pixels:false});return [d.frames,d.gl,performance.now()];};
  window.playerLog=async()=>{
  const prefix=h.launch.env.find(s=>s.startsWith('WINEPREFIX=')).slice(11);
  return new TextDecoder().decode(await h.filesystem.readFile(prefix+'/drive_c/Nexus/game/nexus-player.log')).slice(-850);
@@ -40,7 +44,7 @@ try{
  const limit=readFileSync('/sys/fs/cgroup'+cg+'/memory.max','utf8').trim();
  console.log('LIMIT',limit);
  assert.equal(Number(limit),8*1024**3);
- console.log('LINUX',await p.evaluate(async()=>[navigator.platform,(await navigator.gpu?.requestAdapter())?.info?.architecture]));
+ console.log('LINUX',await p.evaluate(async()=>[navigator.platform,(await navigator.gpu?.requestAdapter())?.info?.description]));
  assert.match(await p.evaluate(()=>navigator.platform),/^Linux/);
  await p.locator('#archive').setInputFiles(process.argv[2]);
  assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=13');
@@ -75,7 +79,7 @@ try{
  assert.ok(bounds.width>1300&&bounds.height>700);
  await p.evaluate(()=>document.exitFullscreen());
  await p.setViewportSize({width:1024,height:800});
- for(let i=1;i<=87;i++){
+ for(let i=1;i<=52;i++){
   await p.waitForTimeout(5000);
   if(i===1){
  await p.locator('#log-panel summary').click();
@@ -84,20 +88,21 @@ try{
  await p.locator('#log-panel summary').click();
  }
   console.log('TIME',i*5,await status(),counts);
+  if(i>6&&p.frames()[1])console.log('GLDATA',await Promise.race([p.frames()[1].evaluate(async()=>JSON.stringify(await window.glReport())).catch(()=>''),p.waitForTimeout(700)]));
   if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
-  if([24,37,43,50,65,76,87].includes(i)){
+  if([21,33,38,46,52].includes(i)){
    console.log('EVENTS',readFileSync('/sys/fs/cgroup'+cg+'/memory.events','utf8'));
    console.log('PLAYER',await Promise.race([p.frames()[1].evaluate(()=>window.playerLog()).catch(e=>e.message.slice(0,130)),p.waitForTimeout(1500)]));
    const b=await p.locator('#canvas iframe').boundingBox();
    console.log('RECT',b);
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i===37||i===43){
+   if(i===33||i===38){
     await p.mouse.move(b.x+b.width*.21,b.y+b.height*.39,{steps:8});
     await p.waitForTimeout(600);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
    }
-   if(i===24){
+   if(i===21){
     await p.mouse.move(b.x+b.width*.5,b.y+b.height*.968,{steps:10});
     await p.waitForTimeout(600);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
    }
