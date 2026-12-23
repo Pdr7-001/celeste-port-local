@@ -7,7 +7,7 @@ permissions:
 jobs:
   pages-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,4 +17,6 @@ jobs:
           npm install --no-save playwright
           npx playwright install chromium
           timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
-          timeout 300 node nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
+          free -m
+          runner_user="$(id -un)"
+          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- timeout 535 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"

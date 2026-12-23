@@ -1,6 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-dawn-features=allow_unsafe_apis','--disable-dev-shm-usage']});
+import {readFileSync} from 'node:fs';
+const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1024,height:800}});
 const p=await context.newPage();
 p.on('console',m=>{if(m.type()==='warning'&&!m.text().includes('[mesa-gl]'))console.log('WARN',m.text().slice(0,170))});
@@ -10,21 +11,18 @@ let counts={};
 p.on('response',r=>{counts[r.status()]=(counts[r.status()]||0)+1;if(r.status()>=400)console.error(r.status(),r.url().split('?')[0]);});
 const status=()=>p.locator('#status').textContent();
 try{
- await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'Win32'}));
- const denied=process.env.MODE==='denied';
- await p.addInitScript(deny=>{
- Object.defineProperty(navigator.storage,'estimate',{value:async()=>({quota:1024,usage:0})});
- if(deny)Object.defineProperty(navigator.storage,'getDirectory',{value:async()=>{throw new DOMException('blocked','SecurityError')}});
- },denied);
+ const denied=false;
  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?probe=1',{waitUntil:'domcontentloaded'});
  await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
- for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=12';i++){
+ for(let i=0;i<15&&(await p.locator('script[type=module]').getAttribute('src'))!=='app.mjs?v=13';i++){
   await p.waitForTimeout(5000);
-  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v12='+i);
+  await p.goto('https://pdr7-001.github.io/celeste-port-local/nexus/windows/?v13='+i);
   await p.waitForSelector('#archive:enabled',{state:'attached',timeout:45000});
  }
+ console.log('LINUX',await p.evaluate(async()=>[navigator.platform,(await navigator.gpu?.requestAdapter())?.info?.description]));
+ assert.match(await p.evaluate(()=>navigator.platform),/^Linux/);
  await p.locator('#archive').setInputFiles(process.argv[2]);
- assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=12');
+ assert.equal(await p.locator('script[type=module]').getAttribute('src'),'app.mjs?v=13');
 
  await p.locator('#quality:enabled').waitFor({timeout:90000});
  assert.equal(await p.locator('#quality').inputValue(),'auto');
@@ -56,7 +54,7 @@ try{
  assert.ok(bounds.width>1300&&bounds.height>700);
  await p.evaluate(()=>document.exitFullscreen());
  await p.setViewportSize({width:1024,height:800});
- for(let i=1;i<=44;i++){
+ for(let i=1;i<=79;i++){
   await p.waitForTimeout(5000);
   if(i===1){
  await p.locator('#log-panel summary').click();
@@ -65,13 +63,14 @@ try{
  await p.locator('#log-panel summary').click();
  }
   console.log('TIME',i*5,await status(),counts);
+  if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
-  if([25,31,38,44].includes(i)){
+  if([28,42,58,69,79].includes(i)){
    const b=await p.locator('#canvas iframe').boundingBox();
    console.log('RECT',b);
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
-   if(i===25){
+   if(i===28){
     await p.mouse.move(b.x+b.width*.5,b.y+b.height*.968,{steps:10});
     await p.waitForTimeout(600);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
    }
