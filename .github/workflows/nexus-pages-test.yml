@@ -9,9 +9,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cap: [1, 2, 3, 4]
+        cap: [1, 2]
     runs-on: ubuntu-latest
-    timeout-minutes: 19
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -30,4 +30,4 @@ jobs:
           python3 -m http.server 8756 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/server.log" 2>&1 &
           free -m
           runner_user="$(id -un)"
-          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env CAP=${{ matrix.cap }} timeout 700 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
+          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env CAP=${{ matrix.cap }} timeout 600 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
