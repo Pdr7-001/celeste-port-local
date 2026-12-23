@@ -1,4 +1,4 @@
-import * as upstream from './runtime/site/lazy-source.mjs';
+import * as upstream from './runtime/site/lazy-source.mjs?v=18';
 let files=[];
 export async function init(ctx){
  files=ctx.data.local;

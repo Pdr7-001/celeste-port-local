@@ -71,7 +71,7 @@ export function launchOptions(game,container,events={}){
   nexusFiles:game.files,nexusEntry:game.entry,
   args,
   env:['WINEGEX_NO_DESKTOP=winewayland.drv','GEX_W64_TOP='+w64Top],
-  debug:compatible?{cpus:'2'}:{cpus:String(cpuCount),inlinedispatch:'1',t1fold:'1'},
+  debug:compatible?{cpus:'2',liftmax:'512'}:{cpus:String(cpuCount),inlinedispatch:'1',t1fold:'1'},
   restAhead:Boolean(events.restAhead),
   onProgress:events.progress,onCrash:events.crash,onNotice:events.notice,onLog:events.log
  };

@@ -160,7 +160,7 @@ for(const entry of ['MiSide.exe','MISIDEDEMO.EXE','MiSide Demo.exe']){
    assert.deepEqual(profiles,[6.5,6]);
    for(const memoryGiB of profiles){
     const o=launchOptions(game,{},{memoryGiB,hostCpus:12,quality:'auto',softwareGpu});
-    assert.deepEqual(o.debug,{cpus:'2'});
+    assert.deepEqual(o.debug,{cpus:'2',liftmax:'512'});
     assert.equal(o.args[o.args.indexOf('-job-worker-count')+1],'1');
     assert.deepEqual(o.size,{w:480,h:270});
     assert.equal(o.args.includes('-popupwindow'),false);

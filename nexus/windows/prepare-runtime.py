@@ -27,11 +27,46 @@ def patch(source):
     data = 'data: { base: at(params.lazy'
     if source.count(lazy) != 1 or source.count(data) != 1:
         raise ValueError('Pinned lazy source changed')
-    source = source.replace(lazy, "fs.setLazySource(new URL('../../local-source.mjs?v=17', import.meta.url), {")
+    source = source.replace(lazy, "fs.setLazySource(new URL('../../local-source.mjs?v=18', import.meta.url), {")
     source = source.replace(data, 'data: { local: opts.nexusFiles ? Object.values(opts.nexusFiles) : [], base: at(params.lazy')
+    start = source.index('  const zstd = (async () => {')
+    end = source.index('  /** A site file', start)
+    source = source[:start] + r"""  let decoder, nextId=0;
+  const pending=new Map();
+  function releaseDecoder(){
+    decoder?.terminate();
+    decoder=null;
+  }
+  function decodeBoot(bytes,size){
+    if(!decoder){
+      decoder=new Worker(new URL('../../boot-decode.mjs?v=18',import.meta.url),{type:'module'});
+      decoder.onmessage=({data:{id,out,error}})=>{
+        const request=pending.get(id);
+        pending.delete(id);
+        if(error)request.reject(Error(error));
+        else request.resolve(out);
+      };
+      decoder.onerror=e=>{
+        for(const request of pending.values())request.reject(Error(e.message||'Falha ao decodificar o runtime'));
+        pending.clear();
+        releaseDecoder();
+      };
+    }
+    return new Promise((resolve,reject)=>{
+      const id=++nextId;
+      pending.set(id,{resolve,reject});
+      decoder.postMessage({id,bytes,size},[bytes.buffer]);
+    });
+  }
+""" + source[end:]
+    source = source.replace('const out = (await zstd).decode(all, e.size);', 'parts.length=0; const out = await decodeBoot(all, e.size);')
+    source = source.replace('await Promise.all([one(), one(), one(), one()]);','await Promise.all([one(), one()]);')
+    source = source.replace('const tar = await bytes(tarPath);','let tar = await bytes(tarPath);')
     source = source.replace(SYSTEM, "const sys = new System({ arch: 'x86', mem64: !!opts.nexusFiles, debug: { ...(opts.debug ?? {}) } });")
     source = source.replace(FETCH_EMIT, "if (p.phase === 'boot' || p.phase === 'ready') emit();")
-    source = source.replace(HOOK, r"""  let nexusCwd;
+    source = source.replace(HOOK, r"""  releaseDecoder();
+  tar=null;
+  let nexusCwd;
   if (opts.nexusFiles) {
     const prefix = envObject(nt.env).WINEPREFIX;
     if (typeof prefix !== 'string' || !prefix.startsWith('/') || prefix.includes('..'))
@@ -44,7 +79,7 @@ def patch(source):
       if (!(blob instanceof Blob) || path.split('/').some(s => !s || s === '.' || s === '..' || s.includes(String.fromCharCode(92)) || s.includes(':')))
         throw new Error('Invalid guest game path');
       const guest = nexusCwd + '/' + path;
-      if (params.lazy && blob.size >= 1048576 && /_Data\//i.test(path) && !/\.(dll|exe)$/i.test(path)) {
+      if (params.lazy && blob.size >= 262144 && !/\.exe$/i.test(path) && /_Data\/|\.dll$/i.test(path)) {
         deferred.push([guest, blob.size, 'nexus-local:' + index, 0o644]);
         saved += blob.size;
       } else local[guest] = blob;
@@ -101,6 +136,14 @@ def assemble(archive, dest):
     for path in ('rt/index.mjs','rt/fs.mjs','rt/windows-compositor.mjs','rt/gl.mjs','pack.json','vendor/zstddec-stream.mjs'):
         if not (dest / path).is_file():
             raise ValueError('Missing runtime dependency: '+path)
+    lazy = dest / 'site/lazy-source.mjs'
+    src = lazy.read_text(encoding='utf-8')
+    for name, old in [('DECODED_BUDGET',64), ('PACKED_BUDGET',96)]:
+        anchor = f'const {name} = {old} << 20;'
+        if src.count(anchor) != 1:
+            raise ValueError('Unexpected cache budget: ' + name)
+        src = src.replace(anchor, f'const {name} = 16 << 20;')
+    lazy.write_text(src, encoding='utf-8')
     loader.write_text(patch(loader.read_text(encoding='utf-8')), encoding='utf-8')
     (dest / 'nexus-runtime.json').write_text(json.dumps({'nexusDirect':True,'upstream':'site-2026-11-23','sha256':SHA256}),encoding='utf-8')
 

@@ -1,6 +1,6 @@
 import {unpackArchive} from '../miside/archive.mjs';
 import {prepareWindows} from './package.mjs';
-import {startGame,isMiSide,measurePresentation,usesCompactProfile,profilesFor,isSoftwareAdapter,resolveResolution,QUALITY_MODES,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=16';
+import {startGame,isMiSide,measurePresentation,usesCompactProfile,profilesFor,isSoftwareAdapter,resolveResolution,QUALITY_MODES,pagedSession,sessionDisk,clearScratch,kernelOOM} from './adapter.mjs?v=18';
 import {saveGame,restoreGame,clearGame} from './local-library.mjs';
 
 const $=id=>document.getElementById(id);
@@ -150,7 +150,7 @@ async function launchFrame(options){
  resizeObserver=new ResizeObserver(([entry])=>fit(entry.contentRect.width,entry.contentRect.height));
  resizeObserver.observe(options.container);
  fit(options.container.clientWidth,options.container.clientHeight);
- frame.src='./session.html?v=17';
+ frame.src='./session.html?v=18';
  await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a sessão.')),45000);
   frame.onload=()=>{clearTimeout(timeout);resolve();};
