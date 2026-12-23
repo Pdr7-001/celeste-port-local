@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXUS • Windows</title>
 <link rel="stylesheet" href="../app.css">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.mjs"></script>
+<link rel="stylesheet" href="style.css?v=15">
+<script type="module" src="app.mjs?v=16"></script>
 </head>
 <body>
 <main>
@@ -20,14 +20,27 @@
 <button id="start" disabled>Jogar</button>
 <button id="forget" disabled>Remover instalação local</button>
 </div>
-<label class="toggle"><input type="checkbox" id="prefetch" disabled> Pré-carregar arquivos do runtime em paralelo (melhora o tempo de boot em conexões rápidas)</label>
+<div class="options-bar">
+<label class="toggle">Resolução / Gráficos
+<select id="quality" disabled>
+<option value="auto">Automático (recomendado)</option>
+<option value="hd">Alta (HD) · 1280 × 720</option>
+<option value="sharp">Nitidez · 960 × 540</option>
+<option value="good">Boa · 854 × 480</option>
+<option value="fast">Equilibrado · 640 × 360</option>
+<option value="low">Desempenho · 480 × 270</option>
+</select></label>
+<label class="toggle"><input type="checkbox" id="prefetch" disabled> Pré-carregar runtime em paralelo</label>
+</div>
+<div id="extended-label" hidden><label class="toggle"><input type="checkbox" id="extended" disabled> Permitir até 15 GiB de endereçamento no Wine (experimental, pode travar a aba)</label></div>
 <p id="status" role="status">Verificando runtime...</p>
-<small>Runtime experimental: a demo de MiSide iniciou e apresentou quadros por 90 segundos no teste automatizado. Jogabilidade completa e saves ainda não validados. Requer Chromium 133+ com WebGPU, memory64 e memória suficiente.</small>
+<small>No MiSide, o modo automático prioriza a compatibilidade com a Unity. Requer Chromium 133+ (Chrome/Edge) com aceleração de hardware ativada.</small>
 </section>
 <section id="stage" hidden>
 <div class="actions stage-actions">
 <button id="stop">Encerrar</button>
 <button id="full">Tela cheia</button>
+<button id="lock-mouse" type="button" class="secondary-btn" title="Travar cursor para câmera 3D (Esc para soltar)">Travar mouse (3D)</button>
 <span id="overlay-time" class="timer" aria-live="off">00:00</span>
 </div>
 <div id="stage-frame" class="stage-frame">

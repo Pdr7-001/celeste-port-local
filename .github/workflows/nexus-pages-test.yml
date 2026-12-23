@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 9abf34705d215dea10bf1adf02e3504bb60b0ae5
+          ref: 07c4876478ee4361bbbdc6bd53c6f49696aab112
           path: site
       - uses: actions/setup-node@v4
         with:
@@ -28,6 +28,9 @@ jobs:
           curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
           python3 site/nexus/windows/prepare-runtime.py "$RUNNER_TEMP/wine.tar" site/nexus/windows/runtime
           python3 -m http.server 8756 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/server.log" 2>&1 &
+          if [ "${{ matrix.cap }}" = 2 ]; then
+            cp nexus/windows/{app.mjs,adapter.mjs,index.html} site/nexus/windows/
+          fi
           free -m
           runner_user="$(id -un)"
           sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- env CAP=${{ matrix.cap }} timeout 600 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
