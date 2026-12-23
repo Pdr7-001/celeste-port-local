@@ -84,7 +84,7 @@ try{
    if(language&&(!lang||i-lang>=3)&&!menu){lang=i; console.log('LANG',i);await click(.5,.953)}
    if(main&&(!menu||i-menu>=3)){menu=i;console.log('NEW_GAME',i);await click(.21,.39)}
    if(i===lang||i===menu||i%12===0||i===menu+6)console.log('PIC='+pic.toString('base64'));
-   if(menu&&i>=menu+6&&i%6===0){await p.keyboard.down('Space');await p.waitForTimeout(1200);await p.keyboard.up()}
+   if(menu&&i>=menu+6&&i%6===0){await p.keyboard.down('Space');await p.waitForTimeout(1200);await p.keyboard.up('Space')}
   }
  }
  assert.ok(lang&&menu,'language and menu screens detected');
