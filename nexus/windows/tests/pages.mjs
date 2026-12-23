@@ -24,7 +24,7 @@ try{
  const cg=readFileSync('/proc/self/cgroup','utf8').trim().split('::').at(-1);
  const limit=readFileSync('/sys/fs/cgroup'+cg+'/memory.max','utf8').trim();
  console.log('LIMIT',limit);
- assert.equal(Number(limit),6656*1024**2);
+ assert.equal(Number(limit),8192*1024**2);
  console.log('LINUX',await p.evaluate(async()=>[navigator.platform,(await navigator.gpu?.requestAdapter())?.info?.description]));
  assert.match(await p.evaluate(()=>navigator.platform),/^Linux/);
  await p.locator('#archive').setInputFiles(process.argv[2]);

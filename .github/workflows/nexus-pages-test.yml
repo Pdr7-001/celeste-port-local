@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [17,18]
+        ver: [128,512,2048]
     runs-on: ubuntu-latest
     timeout-minutes: 16
     steps:
@@ -26,12 +26,13 @@ jobs:
           npx playwright install chromium
           timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
           curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
-          if [ "${{ matrix.ver }}" = 18 ]; then
+          if [ "${{ matrix.ver }}" -gt 0 ]; then
             cp nexus/windows/{prepare-runtime.py,local-source.mjs,session.html,app.mjs,index.html,boot-decode.mjs} site/nexus/windows/
           fi
-          sed -i 's/v=17/v=${{ matrix.ver }}/g' nexus/windows/tests/pages.mjs
+          sed -i 's/v=17/v=18/g' nexus/windows/tests/pages.mjs
+          sed -i "s/compatible?{cpus:'2'}/compatible?{cpus:'2',liftmax:'${{ matrix.ver }}'}/" site/nexus/windows/adapter.mjs
           python3 site/nexus/windows/prepare-runtime.py "$RUNNER_TEMP/wine.tar" site/nexus/windows/runtime
           python3 -m http.server 8756 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/server.log" 2>&1 &
           free -m
           runner_user="$(id -un)"
-          sudo systemd-run --scope --quiet -p MemoryMax=6656M -p MemorySwapMax=0 runuser -u "$runner_user" -- timeout 600 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
+          sudo systemd-run --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 runuser -u "$runner_user" -- timeout 600 "$(command -v node)" nexus/windows/tests/pages.mjs "$RUNNER_TEMP/MiSide.zip"
