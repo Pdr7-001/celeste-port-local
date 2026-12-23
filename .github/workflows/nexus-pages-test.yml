@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cap: [0,1,2]
+        cap: [3,4,5]
     runs-on: ubuntu-latest
     timeout-minutes: 19
     steps:
@@ -27,7 +27,10 @@ jobs:
           timeout 180 node nexus/windows/tests/download-demo.mjs "$RUNNER_TEMP/MiSide.zip"
           curl --fail --location --retry 2 -o "$RUNNER_TEMP/wine.tar" https://github.com/HeyPuter/wine-demo/releases/download/site-2026-11-23/windemo-site-2026-11-23.tar
           python3 nexus/windows/prepare-runtime.py "$RUNNER_TEMP/wine.tar" site/nexus/windows/runtime
-          if [ "${{ matrix.cap }}" = 2 ]; then
+          if [ "${{ matrix.cap }}" = 5 ]; then
+            sed -i "s/memoryGiB<=7?640/memoryGiB<=7?320/" site/nexus/windows/adapter.mjs
+            sed -i 's/640,360/320,180/g' nexus/windows/tests/pages.mjs
+          else
             sed -i "s/quality==='fast'?640/quality==='fast'?480/;s/memoryGiB<=7?640/memoryGiB<=7?480/" site/nexus/windows/adapter.mjs
             sed -i 's/640,360/480,270/g' nexus/windows/tests/pages.mjs
           fi

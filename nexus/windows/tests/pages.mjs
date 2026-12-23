@@ -20,7 +20,8 @@ try{
  if(cap!==0){
  opts.debug.cpus='2';
  if(cap===1)opts.args=opts.args.filter(a=>!['-force-gfx-direct','-force-d3d11-singlethreaded','-disable-gpu-skinning'].includes(a));
- if(cap===2)opts.args=opts.args.filter(a=>a!=='-disable-gpu-skinning');
+ if(cap!==3)opts.args=opts.args.filter(a=>a!=='-disable-gpu-skinning');
+ if(cap===4)opts.args=opts.args.filter(a=>!['-force-gfx-direct','-force-d3d11-singlethreaded'].includes(a));
  }
   console.log('WINE',opts.env[idx],opts.debug.cpus);
  const h=await fn(opts);
@@ -79,7 +80,7 @@ try{
  assert.ok(bounds.width>1300&&bounds.height>700);
  await p.evaluate(()=>document.exitFullscreen());
  await p.setViewportSize({width:1024,height:800});
- for(let i=1;i<=52;i++){
+ for(let i=1;i<=60;i++){
   await p.waitForTimeout(5000);
   if(i===1){
  await p.locator('#log-panel summary').click();
@@ -91,13 +92,14 @@ try{
   if(i>6&&p.frames()[1])console.log('GLDATA',await Promise.race([p.frames()[1].evaluate(async()=>JSON.stringify(await window.glReport())).catch(()=>''),p.waitForTimeout(700)]));
   if(i%5===0)try{console.log('GROUP_MIB',Math.round(Number(readFileSync('/sys/fs/cgroup'+cg+'/memory.current','utf8'))/1048576))}catch{}
   if(await p.locator('#start').isEnabled())break;
-  if([21,33,38,46,52].includes(i)){
+  if([21,33,38,46,52,60].includes(i)){
    console.log('EVENTS',readFileSync('/sys/fs/cgroup'+cg+'/memory.events','utf8'));
    console.log('PLAYER',await Promise.race([p.frames()[1].evaluate(()=>window.playerLog()).catch(e=>e.message.slice(0,130)),p.waitForTimeout(1500)]));
    const b=await p.locator('#canvas iframe').boundingBox();
    console.log('RECT',b);
    const pic=await p.screenshot({type:'jpeg',quality:35,timeout:25000}).catch(()=>Buffer.alloc(0));
    console.log('PIC='+pic.toString('base64'));
+   if(i===46||i===52){await p.keyboard.down('Space');await p.waitForTimeout(1300);await p.keyboard.up('Space');}
    if(i===33||i===38){
     await p.mouse.move(b.x+b.width*.21,b.y+b.height*.39,{steps:8});
     await p.waitForTimeout(600);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
